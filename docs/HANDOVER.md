@@ -1,7 +1,7 @@
 # Development status
 
-Latest: 0.5.9 presentation candidate on local branch claude/0.5.9-presentation, installed on
-17 December 2026 at James's request. Gameplay acceptance is pending. See the last section.
+Latest: 0.6.0 on branch claude/0.6.0-route-list (pushed to origin), installed on 17 December 2026
+at James's request. Gameplay acceptance is pending. See the last section.
 
 Earlier candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint
 a31abf3. It fixes numeric speed metadata lost during publication, which prevented map number
@@ -1148,3 +1148,31 @@ shadow caches remain until the next launch. The installer backup and receipt are
 artifacts/backups/upgrade-0.5.9-b128307fb7994b06823efa331a17b35a/. Settings.xml changed after the
 earlier backup because the game rewrote it on quit, so the installer backup holds the latest copy.
 No game launch, runtime acceptance, push or release is claimed.
+
+## 0.6.0 route list tidy-up - 17 December 2026
+
+James drove 0.5.9 and asked for: trailing switches hidden by default with an option; switch
+destinations as station codes; no "Grade"/"Limit"/"Signal" prefixes; switch alternatives joined
+with a slash and the set direction marked `(set)`; named yard tracks white in the list and on the
+map line; version 0.6.0, push and install.
+
+Decisions:
+- Destinations use the station's yardId (GF, MF, HB…), the code on the game's own signs. Track
+  names also changed to `GF · C3LP` for the same reason; the inspector keeps the full ID.
+- Only trailing switches *set for the route* are hidden (RouteEvent.TrailingSetForRoute, setting
+  layoutSettings.showTrailingSwitches, default off). One set against you always shows; that is
+  a judgement for safety, not something James asked for explicitly.
+- RouteEvent.NamedTrack is true only when NativeTrackNames has a usable yard and track code.
+  NamedTrackSpans turns track entries into map spans; DrawProfile splits segments at span edges.
+- RouteSnapshotView.Shift now keeps the last passed track entry at 0 m (only while the offset is
+  inside the capture) so the first map length knows its track. The list already skips tracks at 0.
+
+Validate.ps1 passed: zero-warning build; 973 checks (327 route-core, 54 naming, others unchanged);
+71/71 contracts; artifact audit; 12 installer fixtures; diff check. Package
+DadsRouteHUD-0.6.0.zip SHA256 228CDB4E93EC8DE2B926DB9D8B090641BF93BBDA90B546D680CE7DB641F2D85E.
+
+Installed with the game closed: assembly 0.6.0.0, DLL SHA256
+825B84034FD9AD15A55BD9A07F8A51321786AB777A4B3815F354362493FE18A7; all 14 installed files match
+the ZIP; Settings.xml and Params.xml unchanged. Installer backup of 0.5.9:
+artifacts/backups/upgrade-0.6.0-12cb5813bd8d4f8bb8f6052f2a3bad40/. VALIDATION.md "0.6.0 gameplay
+acceptance" is the drive to do. No release is published.
