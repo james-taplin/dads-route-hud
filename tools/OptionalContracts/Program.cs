@@ -39,6 +39,7 @@ var contracts = new Contract[]
     new("DVSignals/Signals.Game.dll", "Signals.Game.TrackDirection", "literal", "In", Literal: 1),
     new("DVSignals/Signals.Common.dll", "Signals.Common.CrossingCheckMode", "literal", "Ignore", Literal: 0),
     new("DVSignals/Signals.Common.dll", "Signals.Common.Aspects.AspectBaseDefinition", "field", "OnLights"),
+    new("DVSignals/Signals.Common.dll", "Signals.Common.Aspects.AspectBaseDefinition", "field", "BlinkingLights"),
     new("DVSignals/Signals.Common.dll", "Signals.Common.SignalLightDefinition", "field", "Colour"),
     new("AITraffic/AITraffic.dll", "AITraffic.Navigation.SignalRegistry", "method", "GetAspectDisplayName", 1, true),
     new("AITraffic/AITraffic.dll", "AITraffic.Navigation.SignalRegistry", "method", "GetAspectColorHex", 1, true),

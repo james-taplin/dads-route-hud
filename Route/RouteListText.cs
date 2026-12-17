@@ -7,6 +7,10 @@ namespace DvMod.HeadsUpDisplay
     /// <summary>The driving list uses readable names; raw source evidence stays in the inspector.</summary>
     public static class RouteListText
     {
+        // A track entry at the route origin represents the track under the bogie.
+        // Listing it as upcoming makes it appear on each rebase and vanish on movement.
+        public static bool IsUpcoming(RouteEvent item) => item.Kind != RouteEventKind.Track || item.Distance > 0;
+
         public static string Description(RouteEvent item)
         {
             var label = item.Label;

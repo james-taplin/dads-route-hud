@@ -50,6 +50,7 @@ internal static class OptionalSignalsProgram
     {
         AbsentSources();
         RetentionAndCoverage();
+        NativeYellowAspects();
         UnplacedControllerKinds();
         SourceLifetimeAndCancellation();
         TrafficEnrichment();
@@ -73,6 +74,47 @@ internal static class OptionalSignalsProgram
         Check(OptionalSignalTelemetry.Diagnostics.Any(p => p.Contains("manager unavailable")), "Missing existing manager is explicit partial coverage");
         Check(!OptionalSignalTelemetry.IsComplete && !OptionalSignalTelemetry.IsReading, "Unavailable manager finishes with partial status");
         Check(SignalManager.Constructions == constructed, "Existing-instance lookup never creates missing manager");
+    }
+
+    private static void NativeYellowAspects()
+    {
+        Prepare();
+        var track = new RailTrack();
+        var yellow = new Lamp { Colour = new Color { r = 1, g = 0.8f } };
+        var expectStop = Signal("distant");
+        expectStop.CurrentAspect.Id = "NEXT_STOP";
+        expectStop.CurrentAspect.Definition.OnLights = new[] { yellow };
+        var restricted = Signal("restricted");
+        restricted.CurrentAspect.Id = "RESTRICTED";
+        restricted.CurrentAspect.Definition.OnLights = new[] { new Lamp(), yellow };
+        var flashing = Signal("flashing");
+        flashing.CurrentAspect.Id = "Custom steady and flashing";
+        flashing.CurrentAspect.Definition.BlinkingLights = new[] { yellow };
+        var stop = Signal("stop");
+        stop.CurrentAspect.Id = "STOP_DETECTED";
+        stop.CurrentAspect.DisallowPassing = true;
+        stop.CurrentAspect.Definition.OnLights = new[] { yellow };
+        var clear = Signal("clear");
+        clear.CurrentAspect.Id = "CLEAR";
+        var controller = Controller(track, "aspects");
+        controller.AllSignals = new[] { expectStop, restricted, flashing, stop, clear };
+        Activate(new SignalManager { AllControllers = new[] { controller } }, true);
+        var route = Route(track);
+        Complete(route, 35);
+        var facts = OptionalSignalTelemetry.UpcomingSignals.ToDictionary(signal => signal.SourceId);
+        Check(facts["dvsignals:signal:distant"].ColorHex == "#FFD700"
+            && facts["dvsignals:signal:distant"].Aspect == "Expect stop",
+            "The native yellow distant aspect overrides AI Traffic's red stop text and colour");
+        Check(facts["dvsignals:signal:restricted"].ColorHex == "#FFD700", "A yellow lamp after a green lamp still shows a yellow aspect");
+        Check(facts["dvsignals:signal:flashing"].ColorHex == "#FFD700", "A configured blinking yellow lamp shows consistently as yellow");
+        Check(facts["dvsignals:signal:stop"].ColorHex == "#FF4444", "A native stop with an auxiliary yellow lamp remains red");
+        Check(facts["dvsignals:signal:clear"].ColorHex == "#123456", "A clear aspect keeps the existing optional colour path");
+
+        UnityModManager.Mods["AITraffic"].Active = false;
+        Complete(route, 36);
+        facts = OptionalSignalTelemetry.UpcomingSignals.ToDictionary(signal => signal.SourceId);
+        Check(facts["dvsignals:signal:distant"].ColorHex == "#FFD700" && facts["dvsignals:signal:clear"].ColorHex == "#00FF00",
+            "Yellow and green native lamp colours also work without AI Traffic");
     }
 
     private static void RetentionAndCoverage()

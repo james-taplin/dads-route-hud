@@ -1018,3 +1018,66 @@ above remain historical. No production behavior, installed files, settings or UM
 as part of this credits/public-source handoff. The final package is rebuilt/audited from the
 finished source, with its final hash in artifacts/DadsRouteHUD-0.5.7.zip.sha256 and the validation
 receipt. Main is advanced without force; no GitHub Release or tag is created by this request.
+
+## 0.5.8 route-list stability candidate - 25 November 2026
+
+James's recording shows the 0 m DoubleTrack row appearing and disappearing in the Details list.
+Multiple signal rows also vanish together, including Signal 1074 at about 11 m, while the mapped
+distance stays at 7.3 km. The installed DLL and UMM cache both match the recorded 0.5.7 hash.
+In the matching 7,282 m Coal Mine case, Player.log lines 16597–16611 show the raw event count
+alternating between 99 and 105–106. The drops say the vehicle left the captured route and a new
+signal read is in progress. The recording and log share the route distance and symptoms. The log
+does not record the bogie's raw span at the recording's timestamps.
+
+The capture clips its first native interval at the exact bogie span. A service regression
+reproduced the hard reset and signal dropout with 0.14 m of backward movement. The existing
+half-metre backward tolerance now applies at the capture origin when the native track and direction
+still agree. In that narrow case the view holds at the origin until the anchor returns to the
+captured interval or the normal refresh rebases it. Material retreats and native connection
+changes still invalidate the route. The upcoming list omits the 0 m track row so ordinary rebases
+cannot move all upcoming rows. The graph and inspector retain the observation. A completed partial
+signal read reports its coverage gap without implying a refresh is still running.
+
+The 7.28 km endpoint is Coal Mine A yard track CME-A-02-D, where the game reports no further
+selected connection. The DVSignals diagnostic identifies 100 terminal buffer-light controllers
+without exact native track placements. The track-sign warning indicates incomplete association
+coverage. The log and recording do not identify the specific unresolved track signs. Both
+coverage warnings remain available in the UMM inspector.
+
+Offline validation exercises forward and reverse anchor movement through a scheduled refresh,
+retaining signals during small nudges and forcing a new capture on a larger retreat. Existing
+tests cover real switch changes and signal source changes. James's runtime check is to return to
+the recorded stopped position, leave Details open for about 20 seconds, and check that the row at
+about 11 m and the upcoming list stay stable. Then move through a real track transition or
+change a switch ahead to confirm the list follows the new route. The candidate is staged for
+testing. Gameplay acceptance is pending.
+
+### Map, metrics and yellow signal aspects
+
+James requested three additions to the same staged 0.5.8. The detached route map header trims up to
+2 px from its lower padding, and the docked graph gap goes from 4 to 2 px. One-pixel dividers in the
+existing gaps separate compact metrics columns in both window arrangements.
+
+Read-only inspection of DVSignals 1.1.3 and its installed default bundle confirmed a `NEXT_STOP`
+aspect with a yellow lamp (RGB 1, 0.8, 0) and `DisallowPassing` false. It also confirmed native
+`RESTRICTED` instances with both green and yellow lamps. AI Traffic 0.2.7 matches `STOP` anywhere in
+the ID and reports `NEXT_STOP` as red. The production adapter regression reproduced that result.
+The HUD now takes yellow from the current aspect's configured steady or blinking lamps. Native
+stop aspects remain red, and the shared route event supplies the same yellow to the list and map.
+
+For gameplay acceptance, compare docked and detached map spacing and check the compact metrics with
+multiple columns. Compare a known yellow distant or mixed restricted signal with its list row and
+map marker. The offline tests cover yellow with and without AI Traffic, mixed lamp order, blinking
+yellow and a true stop. The same version is staged for James's test.
+
+### Native station track codes
+
+The station-track label now uses `TrackID.TrackPartOnly`, the same native identifier used by the
+working Driving HUD track follower. Labels use the station name and compact code, for example
+`City West · A1L` or `City West · E8I`. The full source ID is retained for inspection and generic
+mainline labels still use their existing Road numbers. The production naming tests exercise both
+code forms, their full IDs and a generic road.
+
+James authorized installing the completed 0.5.8. The verified 0.5.7 ZIP from the October install
+serves as rollback source. The installation receipt records the exact archives and file hashes.
+Gameplay acceptance belongs to James's next run.

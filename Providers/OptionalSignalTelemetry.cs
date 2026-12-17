@@ -251,8 +251,14 @@ namespace DvMod.HeadsUpDisplay
         {
             var aspect = Read(signal, "CurrentAspect");
             var name = Enrich(aiSignalName, signal) ?? Read(signal, "Name") as string ?? "Signal";
-            var label = Enrich(aiAspectName, signal) ?? Read(aspect, "Id") as string ?? "Off";
-            var color = Enrich(aiAspectColor, signal) ?? NativeAspectColor(aspect);
+            var aspectId = Read(aspect, "Id") as string ?? "Off";
+            var stop = Read(aspect, "DisallowPassing") is true;
+            Color? firstLamp = null;
+            var yellow = !stop && HasYellowAspectLamp(aspect, ref firstLamp);
+            var label = yellow ? YellowAspectLabel(aspectId) : Enrich(aiAspectName, signal) ?? aspectId;
+            var nativeColor = stop ? "#FF4444" : yellow ? "#FFD700" : null;
+            var color = nativeColor ?? Enrich(aiAspectColor, signal)
+                ?? (firstLamp.HasValue ? "#" + ColorUtility.ToHtmlStringRGB(firstLamp.Value) : aspect == null ? "#AAAAAA" : "#FFFFFF");
             var occupied = false;
             var aiReserved = false;
             var reserved = false;
@@ -401,16 +407,38 @@ namespace DvMod.HeadsUpDisplay
             try { return method?.Invoke(null, new[] { signal }) as string; }
             catch (Exception) { return null; } // An enrichment failure cannot remove a discovered head.
         }
-        private static string NativeAspectColor(object? aspect)
+        private static bool HasYellowAspectLamp(object? aspect, ref Color? firstLamp)
         {
-            if (aspect == null) return "#AAAAAA";
-            if (Read(aspect, "DisallowPassing") is bool stop && stop) return "#FF4444";
-            var lamps = Read(Invoke(aspect, "GetDefinition"), "OnLights") as IEnumerable;
-            if (lamps != null)
-                foreach (var lamp in lamps)
-                    if (Read(lamp, "Colour") is Color color) return "#" + ColorUtility.ToHtmlStringRGB(color);
-            return "#FFFFFF";
+            var definition = Invoke(aspect, "GetDefinition");
+            return HasYellowLamp(Read(definition, "OnLights") as IEnumerable, ref firstLamp)
+                || HasYellowLamp(Read(definition, "BlinkingLights") as IEnumerable, ref firstLamp);
         }
+
+        private static bool HasYellowLamp(IEnumerable? lamps, ref Color? firstLamp)
+        {
+            if (lamps == null) return false;
+            foreach (var lamp in lamps)
+            {
+                if (!(Read(lamp, "Colour") is Color color)) continue;
+                if (!firstLamp.HasValue) firstLamp = color;
+                // Yellow and amber carry both red and green with little blue. This also
+                // catches the caution lamp in mixed green/yellow native aspects.
+                if (color.g >= color.r * 0.6f && color.r >= color.g * 0.8f
+                    && color.b < Math.Min(color.r, color.g) * 0.6f) return true;
+            }
+            return false;
+        }
+
+        private static string YellowAspectLabel(string aspectId) => aspectId switch
+        {
+            "NEXT_STOP" => "Expect stop",
+            "NEXT_RESTRICTED" => "Expect restricted",
+            "RESTRICTED" => "Restricted",
+            "RESTRICTED_ENTRY" => "Restricted entry",
+            "RESTRICTED_NEXT_STOP" => "Restricted · expect stop",
+            "RESTRICTED_NEXT_RESTRICTED" => "Restricted · expect restricted",
+            _ => aspectId
+        };
         private static object? Read(object? target, string name)
         {
             if (target == null) return null;

@@ -150,6 +150,10 @@ internal static class RouteCoreProgram
 
     private static void CompactListText()
     {
+        Check(!RouteListText.IsUpcoming(new RouteEvent("origin", 0, RouteEventKind.Track, "Current track"))
+            && RouteListText.IsUpcoming(new RouteEvent("next", 0.01, RouteEventKind.Track, "Next track"))
+            && RouteListText.IsUpcoming(new RouteEvent("signal", 0, RouteEventKind.Signal, "Signal")),
+            "The upcoming list skips only track entries at the capture origin");
         var track = new RouteEvent("track", 0, RouteEventKind.Track, "Goods Factory · B yard, track 5, loading",
             code: "GF-B-5-L", fact: "AI reserved");
         Check(RouteListText.Description(track) == "<color=#7EDDE8><b>Goods Factory · B yard, track 5, loading</b></color>\n<color=#FFBD59>AI reserved</color>",

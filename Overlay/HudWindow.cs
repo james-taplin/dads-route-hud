@@ -65,7 +65,7 @@ namespace DvMod.HeadsUpDisplay
         public void Draw(ref Rect savedRect, string title, float background, float content,
             bool locked, bool allowStart, Action drawContent, string actionLabel = "",
             Action? headerAction = null, string secondActionLabel = "", Action? secondAction = null,
-            float minimumBodyHeight = 0)
+            float minimumBodyHeight = 0, int trimHeaderBottom = 0)
         {
             if (string.IsNullOrEmpty(actionLabel) && !string.IsNullOrEmpty(secondActionLabel))
             {
@@ -74,7 +74,7 @@ namespace DvMod.HeadsUpDisplay
             var ev = Event.current;
             var id = GUIUtility.GetControlID(FocusType.Passive);
             var pad = Styles.Padding;
-            var headerHeight = Styles.noWrapBold.fontSize + pad * 2 + 4;
+            var headerHeight = Styles.noWrapBold.fontSize + pad * 2 + 4 - Mathf.Min(pad, trimHeaderBottom);
             var secondRow = !string.IsNullOrEmpty(secondActionLabel);
             var titleHeight = headerHeight;
             if (secondRow) headerHeight += titleHeight;

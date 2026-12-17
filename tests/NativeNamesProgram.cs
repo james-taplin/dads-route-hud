@@ -28,8 +28,17 @@ internal static class Program
     {
         Reset();
         var city = Station("CW", "City West");
+        city.Logic!.ID.SignIDTrackPart = "1L";
+        city.Logic.ID.FullID = "CW-A-01-L";
         NativeTrackNames.Describe(city, out var label, out var code);
-        Check(label == "City West · A yard, track 1, main line" && code == "CW-A-1-M", "Station track uses the actual station name and native parts, preserving its code");
+        Check(label == "City West · A1L" && code == "CW-A-01-L", "Station track shows the native sign code and retains the full source ID");
+        city.Logic.ID.SignIDSubYardPart = "E";
+        city.Logic.ID.SignIDTrackPart = "8I";
+        city.Logic.ID.FullID = "CW-E-08-I";
+        NativeTrackNames.Describe(city, out label, out code);
+        Check(label == "City West · E8I" && code == "CW-E-08-I", "Inbound track uses the native code with no padded number");
+        NativeTrackNames.Describe(new RailTrack { name = "Road 17", Logic = new LogicTrack { ID = new TrackID { Generic = true, FullID = "#Y-#S-17-#T" } } }, out label, out code);
+        Check(label == "Road 17" && code == "#Y-#S-17-#T", "Generic mainlines keep their road names and raw source IDs");
         NativeTrackNames.Describe(new RailTrack { name = "[track diverging]99", Logic = new LogicTrack { ID = new TrackID { Generic = true } } }, out label, out code);
         Check(label == "Diverging track", "Generic junction track source labels become readable");
         NativeTrackNames.Describe(new RailTrack { name = "[track through]82" }, out label, out code);

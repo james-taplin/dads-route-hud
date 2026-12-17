@@ -108,9 +108,14 @@ namespace Signals.Game
     {
         public string Id { get; set; } = "Green";
         public bool DisallowPassing { get; set; }
-        public Definition GetDefinition() => new Definition();
+        public Definition Definition { get; set; } = new Definition();
+        public Definition GetDefinition() => Definition;
     }
-    public sealed class Definition { public IEnumerable OnLights { get; set; } = new[] { new Lamp() }; }
+    public sealed class Definition
+    {
+        public IEnumerable OnLights { get; set; } = new[] { new Lamp() };
+        public IEnumerable BlinkingLights { get; set; } = Array.Empty<Lamp>();
+    }
     public sealed class Lamp { public UnityEngine.Color Colour { get; set; } = new UnityEngine.Color { g = 1 }; }
 }
 namespace Signals.Game.Controllers
@@ -159,8 +164,11 @@ namespace AITraffic.Navigation
         public static bool FailEnrichment;
         public static int ReservationHelperCalls;
         public static string GetAspectDisplayName(Signals.Game.Signal signal)
-            => FailEnrichment ? throw new InvalidOperationException("Test enrichment unavailable") : "Enriched aspect";
-        public static string GetAspectColorHex(Signals.Game.Signal signal) => "#123456";
+            => FailEnrichment ? throw new InvalidOperationException("Test enrichment unavailable")
+                : IsStopLabel(signal) ? "Hp 0 (Red / Stop)" : "Enriched aspect";
+        public static string GetAspectColorHex(Signals.Game.Signal signal) => IsStopLabel(signal) ? "#FF4444" : "#123456";
+        private static bool IsStopLabel(Signals.Game.Signal signal) => signal.CurrentAspect.DisallowPassing
+            || signal.CurrentAspect.Id.IndexOf("STOP", StringComparison.OrdinalIgnoreCase) >= 0;
         public static string GetSignalName(Signals.Game.Signal signal)
             => FailEnrichment ? throw new InvalidOperationException("Test enrichment unavailable") : "Enriched " + signal.Name;
         public static bool IsSignalReservedByAI(object token)

@@ -92,6 +92,8 @@ internal static class RouteServiceProgram
         RouteMonitorService.Reset();
         NativeRouteSignIndex.Signs = Array.Empty<NativeRouteSign>();
         CheckTopologyInvalidation();
+        CheckAnchorJitter(true);
+        CheckAnchorJitter(false);
         var lifecycleChecks = checks;
         CheckHudTimings();
         Console.WriteLine(lifecycleChecks + " route-service lifecycle checks and " + (checks - lifecycleChecks)
@@ -276,6 +278,37 @@ internal static class RouteServiceProgram
         Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal), "Soft geometry refresh retains a usable previous same-route sample");
         for (var i = 0; i < 5; i++) Frame(car, 37.3f + i * 0.3f, 10);
         Check(RouteMonitorService.Current.Revision > previousRevision, "Geometry invalidation retries and publishes a fresh capture");
+        RouteMonitorService.Reset();
+    }
+
+    private static void CheckAnchorJitter(bool forward)
+    {
+        var track = new RailTrack { Length = 220 };
+        var car = new TrainCar { Speed = 0 };
+        foreach (var bogie in car.Bogies) bogie.track = track;
+        car.SimController.controlsOverrider.Reverser.Value = forward ? 1 : 0;
+        OptionalSignalTelemetry.Reset();
+        const double origin = 110;
+        var direction = forward ? 1 : -1;
+        for (var i = 0; i < 8; i++) Frame(car, 40 + i * 0.1f, origin);
+        Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal), "Stationary route has a signal sample");
+        var resets = OptionalSignalTelemetry.ResetCount;
+        Frame(car, 41, origin + 0.09 * direction);
+        Frame(car, 41.3f, origin - 0.14 * direction);
+        Check(OptionalSignalTelemetry.ResetCount == resets, "A small retreat on the capture's initial directed track keeps the route and signal sample");
+        Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal), "A small retreat keeps signal rows visible");
+        Check(!RouteMonitorService.Current.IsCollecting && RouteMonitorService.Current.SignalCoverage.Contains("partial"),
+            "A completed partial signal sample reports the coverage gap without showing a refresh in progress");
+
+        for (var i = 0; i < 12; i++)
+        {
+            var nudge = i % 2 == 0 ? 0.08 : -0.08;
+            Frame(car, 41.6f + i * 0.3f, origin + nudge * direction);
+            Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal), "Repeated nudges through a scheduled refresh keep signals visible");
+        }
+        Check(OptionalSignalTelemetry.ResetCount == resets, "A scheduled refresh with small movements does not trigger a hard invalidation");
+        Frame(car, 46, origin - 1 * direction);
+        Check(OptionalSignalTelemetry.ResetCount > resets, "A larger retreat behind the capture origin forces a new route capture");
         RouteMonitorService.Reset();
     }
 }

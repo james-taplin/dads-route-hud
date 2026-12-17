@@ -11,6 +11,7 @@ namespace DvMod.HeadsUpDisplay
     /// <summary>Owns one retained native route capture; IMGUI only reads immutable snapshots.</summary>
     public static class RouteMonitorService
     {
+        private const double BackwardPositionToleranceMetres = 0.5;
         private static readonly NativeRouteGraph graph = new NativeRouteGraph();
         private static readonly Stopwatch frameTimer = new Stopwatch();
         private static readonly HashSet<RailTrack> watched = new HashSet<RailTrack>();
@@ -578,7 +579,7 @@ namespace DvMod.HeadsUpDisplay
                     signal.span, RouteEventKind.Signal, signal.Name, signal.Aspect, signal.ColorHex,
                     signal.Reservation, signal.Freshness, signal.FacingTravel));
             }
-            var collecting = walk != null || (!OptionalSignalTelemetry.IsComplete && OptionalSignalTelemetry.IsAvailable);
+            var collecting = walk != null || OptionalSignalTelemetry.IsReading;
             var eventCoverage = source.EventCoverage;
             if (!NativeRouteSignIndex.DiscoveryComplete)
             {
@@ -622,6 +623,18 @@ namespace DvMod.HeadsUpDisplay
             double span, bool forward, double previous, out double offset)
         {
             offset = 0;
+            if (intervals.Count > 0 && previous < BackwardPositionToleranceMetres)
+            {
+                var first = intervals[0];
+                var behind = forward ? first.StartSpan - span : span - first.StartSpan;
+                // A capture starts at the bogie's exact span, so small backwards motion can
+                // leave its clipped interval without leaving the native track. Hold at 0 m
+                // until the bogie returns to the capture or the normal refresh rebases it.
+                if (first.Track == track && first.Forward == forward && first.StartDistance == 0
+                    && behind > 0 && behind + previous <= BackwardPositionToleranceMetres
+                    && span >= 0 && (forward || (graph.TryGetLength(track, out var length) && span <= length)))
+                    return true;
+            }
             var error = double.PositiveInfinity;
             var found = false;
             foreach (var interval in intervals)
@@ -634,7 +647,7 @@ namespace DvMod.HeadsUpDisplay
                 error = delta;
             }
             // Crossing an old loop closure can map back to the original suffix. Re-capture there.
-            return found && offset + 0.5 >= previous;
+            return found && offset + BackwardPositionToleranceMetres >= previous;
         }
 
         /// <summary>

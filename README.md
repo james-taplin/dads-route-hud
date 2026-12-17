@@ -50,6 +50,21 @@ The walker has no old 100-track, 64-signal or presentation-row completion cap. W
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
 
+## 0.5.8 test candidate
+
+Small backward movements on the same directed track near the capture origin keep the current
+route and signal sample. The driving list starts with upcoming events. The 0 m track entry remains
+in the graph and full inspector. A finished partial signal sample still shows its coverage warning,
+and the refresh label follows active collection. See the [handover](docs/HANDOVER.md) for the
+recorded case and the in-game check.
+
+The route map sits slightly closer to its header, and compact metric columns have slim dividers.
+Yellow DVSignals aspects appear yellow in the route list and map, including distant warnings and
+mixed green and yellow aspects.
+
+Station tracks show the station name with the game's short track code, such as `City West · A1L`.
+Generic mainline tracks keep their Road numbers when the game supplies them.
+
 ## Release 0.5.7
 
 Version **0.5.7** replaces four blocking cold sign-discovery queries with an incremental native

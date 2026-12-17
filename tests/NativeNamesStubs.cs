@@ -36,6 +36,7 @@ public sealed class LogicTrack { public TrackID ID = new TrackID(); }
 public sealed class TrackID
 {
     public string yardId = "", SignIDSubYardPart = "", SignIDTrackPart = "", FullID = "";
+    public string TrackPartOnly => SignIDSubYardPart + SignIDTrackPart;
     public bool Generic;
     public bool IsGeneric() => Generic;
 }

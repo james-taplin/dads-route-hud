@@ -14,6 +14,13 @@ All aspect update ages are unverified. Installed DVSignals 1.1.3 normally update
 
 AI Traffic is optional enrichment for names, aspect labels/semantic colours and positively established reservation ownership. Existing TrafficManager/RailGraph backing fields are read instead of singleton getters that create objects. Unknown reservation owners stay unknown. No player names, locomotive identity tracking, train reveal, or multiplayer ownership claim is added.
 
+In 0.5.8, the current DVSignals aspect's steady and blinking lamp definitions supply yellow. A
+non-stop aspect with a yellow or amber lamp uses the HUD's yellow, including mixed green and yellow
+aspects. A native aspect that disallows passing is red. The installed default pack includes a
+yellow `NEXT_STOP` distant aspect that AI Traffic's text matching classifies as red. The HUD shows
+the native warning as yellow with the label `Expect stop`. Mixed restrictions retain a readable
+native label. Other aspects continue to use the existing optional enrichment and native fallback.
+
 ## Existing signal-manager lookup — 0.1.1
 
 The previous adapter synchronously called Unity Object.FindObjectOfType for SignalManager during each half-second refresh. Version 0.1.1 reads the existing private static _instance slot on the native closed SingletonBehaviour<SignalManager> base instead. Binding verifies the exact native generic base, type argument and field type. A missing, destroyed or incompatible existing instance is unavailable; there is no global-search fallback and the auto-creating Instance getter is never called.

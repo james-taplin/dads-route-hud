@@ -172,7 +172,8 @@ namespace DvMod.HeadsUpDisplay
             if (showGraph)
             {
                 graphWindow.Draw(ref graphRect, "Track ahead", graphBackground, graphContent, locked,
-                    !showMetrics || !metricsRect.Contains(Event.current.mousePosition) || graphWindow.OwnsInput, drawGraph);
+                    !showMetrics || !metricsRect.Contains(Event.current.mousePosition) || graphWindow.OwnsInput,
+                    drawGraph, trimHeaderBottom: 2);
                 Main.settings.graphPosition = graphRect.position;
                 Main.settings.graphSize = graphRect.size;
             }
@@ -289,12 +290,14 @@ namespace DvMod.HeadsUpDisplay
             using var timing = HudTimings.Measure(HudTimingStage.ListLayout);
             var visible = new List<RouteEvent>();
             var opposingHidden = 0;
+            var filtered = 0;
             foreach (var item in route.Events)
             {
+                if (!RouteListText.IsUpcoming(item)) continue;
                 if (RouteMonitor.IsVisible(item)) visible.Add(item);
                 else if (!item.AppliesToTravel && !layout.showOpposite) opposingHidden++;
+                else filtered++;
             }
-            var filtered = route.Events.Count - visible.Count - opposingHidden;
             eventHeading = $"Track events · {visible.Count}";
             eventFooter[0] = $"Mapped {RouteMonitor.EventDistance(route.ReachedDistance)} / {RouteMonitor.EventDistance(route.RequestedDistance)}"
                 + " · " + RouteListText.Termination(route.Termination)
@@ -378,7 +381,7 @@ namespace DvMod.HeadsUpDisplay
         private void DrawMainContent()
         {
             if (dockMetrics) DrawMetrics();
-            if (dockGraph) { GUILayout.Space(4); RouteMonitor.DrawPassive(); }
+            if (dockGraph) { GUILayout.Space(2); RouteMonitor.DrawPassive(); }
             if (summary.Length > 0) { GUILayout.Space(4); GUILayout.Label(summary, Styles.noWrap, GUILayout.Width(innerWidth)); }
             if (drawCarList) CarList.DrawCarList();
             if (showEvents)
@@ -402,6 +405,19 @@ namespace DvMod.HeadsUpDisplay
                     GUILayout.EndVertical();
                 }
                 GUILayout.EndHorizontal();
+                if (Event.current.type == EventType.Repaint && metricColumns.Count > 1)
+                {
+                    var area = GUILayoutUtility.GetLastRect();
+                    if (area.height <= 2) return;
+                    var saved = GUI.color;
+                    GUI.color = new Color(0.8f, 0.86f, 0.9f, saved.a * 0.36f);
+                    for (var c = 1; c < metricColumns.Count; c++)
+                    {
+                        var x = Mathf.Floor(area.x + c * (columnWidth + ColumnSpacing) - ColumnSpacing / 2f);
+                        GUI.DrawTexture(new Rect(x, area.y + 1, 1, area.height - 2), Texture2D.whiteTexture);
+                    }
+                    GUI.color = saved;
+                }
             }
             else foreach (var row in metricRows)
             {

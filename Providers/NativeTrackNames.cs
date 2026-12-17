@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace DvMod.HeadsUpDisplay
 {
     /// <summary>
-    /// Resolves a readable name and the game's own short code for a native track, using the
-    /// public track identifier parts and the station the game associates with that yard.
+    /// Resolves the name shown on the HUD and the full native track identifier for inspection.
     /// Station names are looked up once per yard and reused, so collection stays cheap.
     /// </summary>
     internal static class NativeTrackNames
@@ -14,9 +13,8 @@ namespace DvMod.HeadsUpDisplay
         public static void Reset() => stationNames.Clear();
 
         /// <summary>
-        /// Names a track as the player would read it, with the game's code separately so the row
-        /// can still be matched against job overviews. Falls back to the object name when the
-        /// track carries no yard identity, and never invents a station.
+        /// Names a yard track using its sign code, with the full identifier available separately.
+        /// Generic tracks use the native object name.
         /// </summary>
         public static void Describe(RailTrack track, out string name, out string code)
         {
@@ -31,11 +29,18 @@ namespace DvMod.HeadsUpDisplay
             code = id?.FullID ?? "";
             if (id == null || id.IsGeneric())
             {
-                name = RouteNaming.TrackName(null, null, null, null, null, track.name);
+                name = RouteNaming.FallbackTrackName(track.name);
                 return;
             }
-            name = RouteNaming.TrackNameFromParts(id.yardId, id.SignIDSubYardPart, id.SignIDTrackPart,
-                StationName(id.yardId), track.name);
+            var yard = id.yardId?.Trim() ?? "";
+            var station = StationName(yard);
+            var trackCode = id.TrackPartOnly.Trim();
+            if (yard.Length == 0 || trackCode.Length == 0 || yard.Contains("#") || trackCode.Contains("#"))
+            {
+                name = RouteNaming.TrackNameFromParts(yard, id.SignIDSubYardPart, id.SignIDTrackPart, station, track.name);
+                return;
+            }
+            name = (station.Length == 0 ? yard : station) + " · " + trackCode;
         }
 
         /// <summary>The station's display name for a yard, or empty when the game has none.</summary>
