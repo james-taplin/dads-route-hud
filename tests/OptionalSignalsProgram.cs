@@ -38,6 +38,7 @@ internal static class OptionalSignalsProgram
         AITraffic.Core.TrafficManager.SetExisting(null);
         AITraffic.Navigation.RailGraph.SetExisting(null);
         AITraffic.Navigation.SignalRegistry.FailEnrichment = false;
+        Signals.Game.MultiplayerIntegration.Running = false;
         HudMain.enabled = HudMain.settings.trackInfoSettings.enabled = true;
     }
     private static void Activate(SignalManager? manager, bool traffic = false)
@@ -54,6 +55,7 @@ internal static class OptionalSignalsProgram
         UnplacedControllerKinds();
         SourceLifetimeAndCancellation();
         TrafficEnrichment();
+        PlayerReservations();
         OptionalSignalTelemetry.Reset();
         Check(SingletonBehaviour<SignalManager>.InstanceGetterCalls == 0, "Adapter never invokes auto-creating signal singleton getter");
         Console.WriteLine(checks + " actual optional-signal adapter checks passed (reflection/native boundary doubles; not game acceptance).");
@@ -143,7 +145,7 @@ internal static class OptionalSignalsProgram
         Check(facts.Any(s => s.Name == "horizon" && s.span == 1000), "Exact configured horizon is inclusive");
         Check(!facts.Any(s => s.Name == "outside" || s.Name == "beyond"), "Exact native association excludes other tracks and beyond horizon");
         Check(facts.First().Freshness.Contains("Distant aspect may be stale"), "Distant observed aspects state unverified freshness");
-        Check(facts.Single(s => s.Name == "main").Reservation == "Block occupied", "Signal block occupancy comes from native track observation");
+        Check(facts.Single(s => s.Name == "main").Reservation == "Occupied", "Signal block occupancy comes from native track observation");
         Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Occupied", "Per-track reservation facts publish with pass");
         Check(OptionalSignalTelemetry.IsComplete && !OptionalSignalTelemetry.IsReading, "Complete native catalogue publishes atomically");
         Check(ReferenceEquals(OptionalSignalTelemetry.ActiveSignalSource, manager), "Source identity is actual existing native manager");
@@ -258,6 +260,49 @@ internal static class OptionalSignalsProgram
             "Disabled optional mod retires bound source and observations");
     }
 
+    private static void PlayerReservations()
+    {
+        Prepare();
+        var track = new RailTrack { Reserved = true, ReservationToken = false };
+        var head = Signal("player signal");
+        head.Block = new Block { AllTracks = new[] { track } };
+        var controller = Controller(track, "player controller");
+        controller.AllSignals = new[] { head };
+        Activate(new SignalManager { AllControllers = new[] { controller } });
+        var route = Route(track);
+        Complete(route, 40);
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved by you",
+            "Without AI Traffic, a single-player DVSignals reservation is the player's own");
+        Check(OptionalSignalTelemetry.UpcomingSignals[0].Reservation == "Reserved by you",
+            "The signal row states the player's own block reservation as you");
+        track.Occupied = true;
+        Complete(route, 41);
+        Check(OptionalSignalTelemetry.UpcomingSignals[0].Reservation == "Occupied · Reserved by you",
+            "Occupancy and ownership read as one short line");
+        track.Occupied = false;
+        Signals.Game.MultiplayerIntegration.Running = true;
+        Complete(route, 42);
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved by player",
+            "During a multiplayer session a non-AI reservation is some player's, not asserted as yours");
+        Signals.Game.MultiplayerIntegration.Running = false;
+        Activate(new SignalManager { AllControllers = new[] { controller } }, traffic: true);
+        AITraffic.Core.TrafficManager.SetExisting(new AITraffic.Core.TrafficManager());
+        Complete(route, 43);
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved by you",
+            "A reservation AI Traffic does not hold stays the player's with AI Traffic active");
+        Check(OptionalSignalTelemetry.ClassifySignalReservation(true, false, true, () => true, false) == "",
+            "Active AI Traffic without its ownership check leaves the owner unnamed");
+        Check(OptionalSignalTelemetry.ClassifySignalReservation(false, false, false, () => true, null) == "",
+            "Without DVSignals' multiplayer flag the owner stays unnamed");
+        var aiCalls = 0;
+        Check(OptionalSignalTelemetry.ClassifySignalReservation(true, true, false, () => { aiCalls++; return true; }, false) == "you" && aiCalls == 0,
+            "The AI check that reaches an auto-creating singleton is not called without an existing manager");
+        Check(OptionalSignalTelemetry.ReservationText(false, new[] { "you", "AI", "you" }) == "Reserved by you · AI reserved"
+            && OptionalSignalTelemetry.ReservationText(true, Array.Empty<string>()) == "Occupied"
+            && OptionalSignalTelemetry.ReservationText(false, new[] { "" }) == "Reserved",
+            "Reservation text is short, de-duplicated and never invents an owner");
+    }
+
     private static void TrafficEnrichment()
     {
         Prepare();
@@ -274,7 +319,8 @@ internal static class OptionalSignalsProgram
         Complete(route, 30);
         Check(OptionalSignalTelemetry.UpcomingSignals[0].Name == "Enriched native name", "Active AI Traffic enriches names without owning discovery");
         Check(OptionalSignalTelemetry.UpcomingSignals[0].Aspect == "Enriched aspect", "Active AI Traffic enriches observed aspect labels");
-        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved; owner unknown", "No existing traffic manager leaves reservation ownership unknown");
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved by you",
+            "With no existing traffic manager there is no AI holder, so a single-player DVSignals reservation is the player's");
         Check(AITraffic.Core.TrafficManager.InstanceGetterCalls == getters && AITraffic.Navigation.SignalRegistry.ReservationHelperCalls == helpers,
             "Reservation helper that auto-creates TrafficManager is skipped when no existing instance exists");
         AITraffic.Core.TrafficManager.SetExisting(new AITraffic.Core.TrafficManager());
@@ -286,7 +332,7 @@ internal static class OptionalSignalsProgram
         AITraffic.Navigation.RailGraph.SetExisting(graph);
         Complete(route, 30);
         Check(!ReferenceEquals(sourceIdentity, OptionalSignalTelemetry.ActiveTrafficSource), "Replacing graph reservation source changes traffic source identity");
-        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved; owner unknown", "Unknown graph owner stays unknown");
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Reserved", "Unknown graph owner stays unnamed");
         graph.Owners[track] = new AITraffic.Driver.AIEngineer();
         Complete(route, 31);
         Check(OptionalSignalTelemetry.GetTrackReservation(track) == "AI reserved", "Native graph AIEngineer holder is positive AI ownership");

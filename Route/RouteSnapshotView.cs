@@ -22,9 +22,7 @@ namespace DvMod.HeadsUpDisplay
             for (var index = firstEvent; index < snapshot.Events.Count; index++)
             {
                 var item = snapshot.Events[index];
-                events.Add(new RouteEvent(item.Id, item.Distance - offset, item.Kind, item.Label,
-                    item.Aspect, item.ColorHex, item.Fact, item.Freshness, item.AppliesToTravel, item.Code, item.Marker,
-                    item.SpeedLimitKph, item.AlternateSpeedLimitKph));
+                events.Add(item.At(item.Distance - offset));
             }
 
             var intervals = new List<RouteInterval<TTrack>>();

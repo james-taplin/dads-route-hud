@@ -268,7 +268,7 @@ namespace DvMod.HeadsUpDisplay
             identity = (metricsDetached && layout.popOutGraph ? "DETAILS" : compact ? "HUD" : "DRIVING") + (sampledCar != null ? $"  {sampledCar.ID}  {sampledCar.carType}" : "  No locomotive selected");
             CopyTrainSettings();
             summary = showMain ? BuildTrainSummary() : "";
-            if (showMain && drawCarList) CarList.PrepareLayout(trainSettings);
+            if (showMain && drawCarList) CarList.PrepareLayout(trainSettings, innerWidth);
             var route = RouteMonitorService.Current;
             if ((showMain && dockGraph) || showGraph)
                 RouteMonitor.PrepareLayout(route,
@@ -282,7 +282,8 @@ namespace DvMod.HeadsUpDisplay
             var layout = Main.settings.layoutSettings;
             var filterKey = (layout.showTracks ? 1 : 0) | (layout.showJunctions ? 2 : 0)
                 | (layout.showSpeeds ? 4 : 0) | (layout.showGrades ? 8 : 0) | (layout.showSignals ? 16 : 0)
-                | (layout.showOtherSigns ? 32 : 0) | (layout.showOpposite ? 64 : 0);
+                | (layout.showOtherSigns ? 32 : 0) | (layout.showOpposite ? 64 : 0)
+                | (layout.showOtherBranchLimits ? 128 : 0);
             var units = Main.settings.trackInfoSettings.distanceUnits;
             if (ReferenceEquals(eventSnapshot, route) && eventCapturedWidth == innerWidth
                 && eventFontSize == fontSize && eventPadding == Styles.Padding
@@ -495,7 +496,7 @@ namespace DvMod.HeadsUpDisplay
             if (!trainSettings.enabled || !trainSettings.showTrainInfo || train == null) return "";
             var length = trainSettings.lengthUnits == Settings.TrainInfoSettings.LengthUnits.ft
                 ? $"{new Quantities.Length(train.OverallLength()).In(Foot):F0} ft" : $"{train.OverallLength():F0} m";
-            return $"Train  {train.cars.Count} cars  {length}  {train.TotalMass() / 1000:F0} t";
+            return $"Train · {train.cars.Count} cars · {length} · {train.TotalMass() / 1000:F0} t total";
         }
         public void ResetPosition() { Release(); layoutReady = false; }
         private void Release() { mainWindow.Release(); graphWindow.Release(); metricsWindow.Release(); }

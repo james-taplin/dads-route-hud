@@ -43,6 +43,18 @@ parent and child times must not be added. Runtime performance remains a separate
 
 Coverage explicitly describes observed roots, validated recipe matches, unmatched plans and unassociated scene roots. Some unassociated roots may be outside the requested route; they still prevent an unsupported global completeness claim. Diagnostics are retained since reset, including historical failures, so a previously observed problem remains visible rather than silently disappearing.
 
+## Switch boards (0.5.9)
+
+Native `SignPlacer.GetJunctionSigns` and DoubleTrack's `CustomSignPlacer.GetJunctionSigns` both
+put one board on the switch's in-branch track, facing the switch. For each `outBranches[k]` (k = 0, 1)
+they write `SpeedLimit` followed by `Arrow(k == 0)`, so `ArrowLeft` after a limit names branch 0 and
+`ArrowRight` names branch 1. Arrows are written nowhere else. Each such limit part records that
+branch index. When a captured interval runs to the end of its track into a switch from that
+switch's in-branch, the switch's `selectedBranch` marks the other limit as `OtherBranch`. It is
+retained and shown in the inspector, and hidden from the list and map unless the user asks for it.
+If the interval stops short, the approach is trailing, or the selection is unusable, both limits
+stay visible. A thrown switch changes the selected path, which already forces a new capture.
+
 ## Validation
 
 The metadata-only contract tool checks 16 native sign member declarations, 13 DoubleTrack placer

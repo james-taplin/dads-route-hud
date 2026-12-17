@@ -20,7 +20,7 @@ namespace DvMod.HeadsUpDisplay
         public const int Count = 7;
 
         private static readonly HashSet<string> Train = Set(
-            "Speed", "Acceleration", "Grade", "Grade resistance", "Altitude", "Vehicle mass",
+            "Speed", "Acceleration", "Grade", "Grade resistance", "Altitude", "Vehicle mass", "Train mass",
             "Kinetic energy", "Direction");
 
         private static readonly HashSet<string> Controls = Set(

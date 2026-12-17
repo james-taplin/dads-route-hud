@@ -14,6 +14,19 @@ All aspect update ages are unverified. Installed DVSignals 1.1.3 normally update
 
 AI Traffic is optional enrichment for names, aspect labels/semantic colours and positively established reservation ownership. Existing TrafficManager/RailGraph backing fields are read instead of singleton getters that create objects. Unknown reservation owners stay unknown. No player names, locomotive identity tracking, train reveal, or multiplayer ownership claim is added.
 
+In 0.5.9 a DVSignals reservation that AI Traffic does not hold reads `Reserved by you` outside a
+multiplayer session. Read-only inspection of the installed DVSignals 1.1.3 and AI Traffic 0.3.0,
+and a byte search of every installed mod, found only these callers of `TrackReserver.ReserveForSignal`:
+DVSignals' comms-radio reserver, signal-post buttons and console (the local player), Signals.MP
+(other players), and AI Traffic's `SignalRegistry` (AI). AI Traffic itself treats a DVSignals
+reservation that no AI engineer holds as a player reservation. The HUD reads DVSignals' own public
+`MultiplayerIntegration.IsMpRunning`; during a session such a reservation reads `Reserved by player`
+without naming anyone. If AI Traffic is active but its ownership check cannot be bound, or the
+multiplayer flag is unavailable, the text stays `Reserved`. AI Traffic's check is still only called
+with an existing traffic manager; with none, there are no active AI engineers to hold a reservation.
+A RailGraph holder that is not an `AIEngineer` stays `Reserved`. Another mod that starts reserving
+through DVSignals later would be reported as yours until this rule is revisited.
+
 In 0.5.8, the current DVSignals aspect's steady and blinking lamp definitions supply yellow. A
 non-stop aspect with a yellow or amber lamp uses the HUD's yellow, including mixed green and yellow
 aspects. A native aspect that disallows passing is red. The installed default pack includes a

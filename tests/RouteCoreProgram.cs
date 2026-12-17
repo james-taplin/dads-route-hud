@@ -126,6 +126,19 @@ internal static class RouteCoreProgram
             "Live list-colour changes preserve measured glyphs and cannot reflow the rows");
         Check(!RouteListText.SameDescription(board, new RouteEvent("dual", 100, RouteEventKind.Speed, board.Label,
             speedLimitKph: 50, alternateSpeedLimitKph: 60)), "Typed speed metadata changes invalidate the cached coloured description");
+        Check(glyphs(listGreen).StartsWith("Limit "), "A numeric limit reads as a short Limit row");
+
+        // Switch boards: the game writes both branch limits on one approach board.
+        Check(RouteBranchBoards.IsOtherBranch(1, true, 0) && !RouteBranchBoards.IsOtherBranch(0, true, 0),
+            "Only the limit for the branch the switch is not set to is marked");
+        Check(!RouteBranchBoards.IsOtherBranch(1, true, null) && !RouteBranchBoards.IsOtherBranch(null, true, 0)
+            && !RouteBranchBoards.IsOtherBranch(1, false, 0),
+            "Unknown selection, ordinary boards and opposing boards stay visible");
+        var otherBranch = new RouteEvent("branch", 50, RouteEventKind.Speed, "40 km/h", speedLimitKph: 40, otherBranch: true);
+        Check(otherBranch.At(10).OtherBranch && otherBranch.With(10, "f", "g").OtherBranch && otherBranch.At(10).SpeedLimitKph == 40,
+            "Copying an event for a shifted or merged view keeps the other-branch mark and typed limit");
+        Check(!RouteListText.SameDescription(otherBranch, new RouteEvent("branch", 50, RouteEventKind.Speed, "40 km/h", speedLimitKph: 40)),
+            "A switch being thrown invalidates the cached description");
 
         var projector = new RouteTrafficProjector<string>(new[] {
             new RouteInterval<string>("main", true, 100, 500, 0, 400),
@@ -159,8 +172,8 @@ internal static class RouteCoreProgram
         Check(RouteListText.Description(track) == "<color=#7EDDE8><b>Goods Factory · B yard, track 5, loading</b></color>\n<color=#FFBD59>AI reserved</color>",
             "Station track uses its readable name in bold colour and puts reservation on a separate line");
         var sign = new RouteEvent("sign", 100, RouteEventKind.Speed, "60 km/h", fact: "Native recipe; prefab: long-internal-name");
-        Check(RouteListText.Description(sign) == "<color=#FFD166><b>Speed limit 60 km/h</b></color>" && sign.Fact.Contains("prefab"),
-            "Speed limit is explicit, bold and coloured; source diagnostics remain in the inspector");
+        Check(RouteListText.Description(sign) == "<color=#FFD166><b>Limit 60 km/h</b></color>" && sign.Fact.Contains("prefab"),
+            "Speed limit is short, bold and coloured; source diagnostics remain in the inspector");
         var signal = new RouteEvent("signal", 200, RouteEventKind.Signal, "<Signal>", "Clear", "00FF00", "Block occupied");
         Check(RouteListText.Description(signal) == "<color=#00FF00><b>Signal ‹Signal› · Clear</b></color>\n<color=#FFBD59>Block occupied</color>",
             "Signal name and aspect are bold with native aspect colour; markup is escaped and facts separated");
@@ -175,7 +188,7 @@ internal static class RouteCoreProgram
         Check(RouteListText.Description(new RouteEvent("speed", 20, RouteEventKind.Speed, "Speed limit dual · 4/6"))
             == "<color=#FFD166><b>Speed limit dual · 4/6</b></color>", "An already named native speed sign gets no duplicate prefix");
         Check(RouteListText.Description(new RouteEvent("opposite", 20, RouteEventKind.Grade, "level", appliesToTravel: false))
-            .EndsWith("\n<color=#BFC6CE>Opposite direction</color>"), "An explicitly shown opposing observation is labelled");
+            .EndsWith(" <color=#BFC6CE>(opposite)</color>"), "An explicitly shown opposing observation is labelled inline, without an extra line");
         Check(RouteListText.CoverageWarning("Observed native signs; coverage partial").Contains("speed limits or grades may be missing")
             && RouteListText.CoverageWarning("Native placement unavailable").Length > 0,
             "Incomplete source coverage warns that apparent gaps can omit speed limits and grades");
@@ -281,9 +294,9 @@ internal static class RouteCoreProgram
         Check(RouteNaming.SwitchName("Harbor", "j", 5, 3) == "Harbor switch",
             "A selected branch outside the count is not reported");
 
-        Check(RouteNaming.GradeText(-1.44) == "-1.4 % falling" && RouteNaming.GradeText(1.25) == "+1.3 % climbing"
+        Check(RouteNaming.GradeText(-1.44) == "-1.4 %" && RouteNaming.GradeText(1.25) == "+1.3 %"
             && RouteNaming.GradeText(0) == "level" && RouteNaming.GradeText(double.NaN) == "grade unavailable",
-            "Grades state their sense");
+            "Grades read as a signed percentage");
 
         Check(RouteNaming.Words("SpeedLimitDual") == "Speed limit dual", "Native type names read as words");
         Check(RouteNaming.Words("SignLP") == "Sign LP", "Runs of capitals are kept intact");

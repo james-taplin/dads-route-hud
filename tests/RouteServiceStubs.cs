@@ -92,9 +92,10 @@ namespace DvMod.HeadsUpDisplay
         public static void Reset() { }
         public static void Update() { }
         public static string Describe(Junction junction, RailTrack approachTrack, bool trailing,
-            bool setForRoute, out RouteTurnDirection turn, bool approachForward = true)
+            bool setForRoute, out RouteTurnDirection turn, out string detail, bool approachForward = true)
         {
             turn = RouteTurnDirection.Unknown;
+            detail = "Test junction detail";
             return RouteNaming.SwitchText("", junction.name,
                 junction.selectedBranch, junction.outBranches?.Count ?? 0, trailing, setForRoute, turn);
         }
@@ -106,6 +107,7 @@ namespace DvMod.HeadsUpDisplay
         public RouteEventKind Kind;
         public bool Forward;
         public double? SpeedLimitKph, AlternateSpeedLimitKph;
+        public int? BranchIndex;
     }
     public static class NativeRouteSignIndex
     {

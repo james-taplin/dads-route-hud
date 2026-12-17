@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -23,6 +24,7 @@ namespace DvMod.HeadsUpDisplay
         private static Assembly? signalsAssembly, trafficAssembly;
         private static Type? managerType;
         private static MethodInfo? isTrackReserved, isTrackOccupied, aiAspectName, aiAspectColor, aiSignalName, aiSignalReservation, graphHolder;
+        private static PropertyInfo? multiplayerRunning;
         private static object? occupancyMode;
         private static FieldInfo? trafficInstance, graphInstance, signalManagerInstance;
         private static TrainCar? snapshotCar;
@@ -260,8 +262,7 @@ namespace DvMod.HeadsUpDisplay
             var color = nativeColor ?? Enrich(aiAspectColor, signal)
                 ?? (firstLamp.HasValue ? "#" + ColorUtility.ToHtmlStringRGB(firstLamp.Value) : aspect == null ? "#AAAAAA" : "#FFFFFF");
             var occupied = false;
-            var aiReserved = false;
-            var reserved = false;
+            var owners = new List<string>();
             var blockTracks = Read(Read(signal, "Block"), "AllTracks") as IEnumerable;
             if (blockTracks != null)
                 foreach (var item in blockTracks)
@@ -270,15 +271,13 @@ namespace DvMod.HeadsUpDisplay
                     {
                         if (!result.Reservations.TryGetValue(track, out var next))
                             result.Reservations[track] = next = ReadTrackReservation(track, result);
-                        occupied |= next.Contains("Occupied");
-                        aiReserved |= next.Contains("AI reserved");
-                        reserved |= next.Contains("Reserved");
+                        occupied |= next.Contains(OccupiedText);
+                        var owner = ReservationOwnerOf(next);
+                        if (owner != null && !owners.Contains(owner)) owners.Add(owner);
                     }
                     yield return 0;
                 }
-            var state = occupied ? "Block occupied" : string.Empty;
-            if (aiReserved) state += (state.Length > 0 ? "; " : "Block: ") + "AI reserved";
-            else if (reserved) state += (state.Length > 0 ? "; " : "Block: ") + "Reserved; owner unknown";
+            var state = ReservationText(occupied, owners);
             var freshness = "Aspect observed; update age unverified";
             if (TryDouble(Invoke(controller, "GetCameraDistanceSqr"), out var cameraSqr) && cameraSqr >= 2250000)
                 freshness = "Distant aspect may be stale; update age unverified";
@@ -293,8 +292,8 @@ namespace DvMod.HeadsUpDisplay
             {
                 var occupied = isTrackOccupied != null && occupancyMode != null
                     && isTrackOccupied.Invoke(null, new[] { (object)track, occupancyMode }) is bool stock && stock;
-                var state = ReadReservationOwner(track);
-                return occupied ? "Occupied" + (state.Length == 0 ? "" : "; " + state) : state;
+                var owner = ReadReservationOwner(track);
+                return ReservationText(occupied, owner == null ? Array.Empty<string>() : new[] { owner });
             }
             catch (Exception exception)
             {
@@ -302,23 +301,77 @@ namespace DvMod.HeadsUpDisplay
                 return "State unavailable";
             }
         }
-        private static string ReadReservationOwner(RailTrack track)
+        internal const string OccupiedText = "Occupied";
+        internal const string OwnerYou = "you", OwnerAI = "AI", OwnerPlayer = "player", OwnerUnknown = "";
+
+        private static string Phrase(string owner)
+        {
+            switch (owner)
+            {
+                case OwnerAI: return "AI reserved";
+                case OwnerYou: return "Reserved by you";
+                case OwnerPlayer: return "Reserved by player";
+                default: return "Reserved";
+            }
+        }
+
+        /// <summary>Short list text: "Occupied", "Reserved by you", "AI reserved", "Occupied · AI reserved".</summary>
+        internal static string ReservationText(bool occupied, IReadOnlyList<string> owners)
+        {
+            var parts = new List<string>();
+            if (occupied) parts.Add(OccupiedText);
+            var named = owners.Where(owner => owner.Length > 0).Distinct().ToList();
+            if (named.Count > 0) parts.AddRange(named.Select(Phrase));
+            else if (owners.Count > 0) parts.Add(Phrase(OwnerUnknown));
+            return string.Join(" · ", parts);
+        }
+
+        private static string? ReservationOwnerOf(string state)
+        {
+            foreach (var owner in new[] { OwnerAI, OwnerYou, OwnerPlayer })
+                if (state.Contains(Phrase(owner))) return owner;
+            return state.Contains(Phrase(OwnerUnknown)) ? OwnerUnknown : null;
+        }
+
+        /// <summary>
+        /// Who holds a track, or null when nobody does. Installed DVSignals reservations are made
+        /// only by its own comms-radio mode, signal buttons and console (the local player), by
+        /// Signals.MP for other players, and by AI Traffic. A DVSignals reservation that AI Traffic
+        /// does not hold is therefore the player's own outside a multiplayer session, and some
+        /// player's during one. Anything that cannot be established stays unnamed.
+        /// </summary>
+        private static string? ReadReservationOwner(RailTrack track)
         {
             var graph = trafficGraphSource;
             if (graph != null && graphHolder != null)
             {
                 var args = new object?[] { track, null, null };
                 if (graphHolder.Invoke(graph, args) is bool held && held)
-                    return args[2]?.GetType().FullName == "AITraffic.Driver.AIEngineer" ? "AI reserved" : "Reserved; owner unknown";
+                    return args[2]?.GetType().FullName == "AITraffic.Driver.AIEngineer" ? OwnerAI : OwnerUnknown;
             }
-            if (isTrackReserved == null) return string.Empty;
+            if (isTrackReserved == null) return null;
             var signalArgs = new object?[] { track, null };
-            if (!(isTrackReserved.Invoke(null, signalArgs) is bool reserved) || !reserved) return string.Empty;
-            // The helper calls TrafficManager.Instance internally; require an existing manager.
-            if (signalArgs[1] != null && trafficManagerSource != null
-                && aiSignalReservation != null && aiSignalReservation.Invoke(null, new[] { signalArgs[1] }) is bool ai && ai)
-                return "AI reserved";
-            return "Reserved; owner unknown";
+            if (!(isTrackReserved.Invoke(null, signalArgs) is bool reserved) || !reserved) return null;
+            return ClassifySignalReservation(trafficAssembly != null, aiSignalReservation != null,
+                trafficManagerSource != null, () => aiSignalReservation!.Invoke(null, new[] { signalArgs[1] }) is bool ai && ai,
+                multiplayerRunning == null ? (bool?)null : multiplayerRunning.GetValue(null, null) is bool running && running);
+        }
+
+        /// <summary>
+        /// Pure ownership rule for a DVSignals reservation. AI Traffic's check is only called with
+        /// an existing traffic manager, because its helper reaches the auto-creating singleton;
+        /// with no manager there are no active AI engineers to hold one.
+        /// </summary>
+        internal static string ClassifySignalReservation(bool trafficLoaded, bool aiCheckBound,
+            bool trafficManagerExists, Func<bool> heldByAI, bool? multiplayerSession)
+        {
+            if (trafficLoaded)
+            {
+                if (!aiCheckBound) return OwnerUnknown;
+                if (trafficManagerExists && heldByAI()) return OwnerAI;
+            }
+            if (!multiplayerSession.HasValue) return OwnerUnknown;
+            return multiplayerSession.Value ? OwnerPlayer : OwnerYou;
         }
 
         private static bool Bind()
@@ -383,12 +436,18 @@ namespace DvMod.HeadsUpDisplay
             var graphType = loadedTraffic?.GetType("AITraffic.Navigation.RailGraph", false);
             graphInstance = graphType?.GetField("s_instance", BindingFlags.NonPublic | BindingFlags.Static);
             graphHolder = graphType?.GetMethod("TryGetTrackReservationHolder", BindingFlags.Public | BindingFlags.Instance);
+            // DVSignals' own flag: true only while a multiplayer session is running.
+            multiplayerRunning = loadedSignals?.GetType("Signals.Game.MultiplayerIntegration", false)
+                ?.GetProperty("IsMpRunning", BindingFlags.Public | BindingFlags.Static);
+            if (multiplayerRunning != null && (multiplayerRunning.PropertyType != typeof(bool) || multiplayerRunning.GetGetMethod() == null))
+                multiplayerRunning = null;
         }
         private static void ClearBindings()
         {
             members.Clear();
             managerType = null;
             isTrackReserved = isTrackOccupied = aiAspectName = aiAspectColor = aiSignalName = aiSignalReservation = graphHolder = null;
+            multiplayerRunning = null;
             occupancyMode = null;
             trafficInstance = graphInstance = signalManagerInstance = null;
             signalSource = trafficManagerSource = null;

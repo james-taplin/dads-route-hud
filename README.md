@@ -6,8 +6,9 @@ One HUD with compact columns or a horizontal driving strip, selected in UMM. Bot
 
 - Choose Driving strip or Compact columns; choose Route graph, Route event list, or Graph + events.
 - Click **Detach route** in the HUD header to move the graph into its own window. Click **Attach** in that window (or **Attach route** in the HUD) to return it. Header actions stay visible while scrolling and remain usable with geometry locked. Use the native free cursor for these controls.
-- UMM also provides an **Attached to HUD / Detached window** selector, visibility, collection range (100–50,000 m), profile height and displayed content.
-- The route list scrolls through every matching event, with wrapped, bold colour-coded names and no page-size limit. Station tracks use the game's station names; junctions show the nearest next station per branch, travel-relative arrows and [set] on the selected branch. Unresolved destinations remain explicit.
+- The **Route range** box at the top of the UMM settings sets the look-ahead (5, 10, 15, 20 or 25 km buttons, or a 1–50 km slider) and, when the close-up map is on, its range (2.5–25 km).
+- UMM also provides an **Attached to HUD / Detached window** selector, visibility, profile height and displayed content.
+- The route list scrolls through every matching event, with wrapped, bold colour-coded names and no page-size limit. Station tracks use the game's station names. A switch row reads `Switch → City West · or ← Harbour`: the branch it is set to first, then the other way it could go, each with its travel-relative arrow and nearest next station. `…` means still mapping and `?` an unknown or possibly nearer station. The full wording stays in the inspector.
 - Job/loco/consist details sit above the events. Coverage, refresh messages and hidden counts overlay a fixed black panel at the bottom, so status changes cannot move the list. The distance column also keeps a stable width as distances count down.
 - Show/hide tracks, junctions, speed/grade signs, signals, other signs and opposing observations. All observations remain in the complete UMM catalogue.
 - Choose separate background and text/graphics opacity for each window. Metric selection/order/units and train details remain configurable.
@@ -49,6 +50,43 @@ On the first load of 0.2.1, the simpler continuous view is selected once: option
 The walker has no old 100-track, 64-signal or presentation-row completion cap. Work continues across Update frames. Directed native intervals prevent repeated traversal, including return to the untravelled prefix of the starting track. A loop closes at the first already covered directed span. The display reports reached distance and actual termination, and shades unknown space. A shorter loop, dead end, missing geometry, partial sign association or unavailable signals is never labelled complete 50 km event coverage.
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
+
+## 0.5.9 test candidate — changelog
+
+Presentation changes requested after driving 0.5.8. Built, tested and packaged; not installed.
+
+**Route list and map**
+- A switch's speed board carries one limit per branch. The HUD now hides the limit for the branch
+  the switch is not set to, in both the list and the map. The game writes each branch limit
+  followed by a left or right arrow that names the branch, so this uses the game's own branch
+  index, not a guess. Thrown switches refresh with the next capture. To see both limits again,
+  tick **Switch speed limits for the branch you are not set for** in the displayed event types.
+  The full inspector always keeps both.
+- Shorter rows: `Limit 40 km/h`, `Grade -1.4 %`, `Signal 1074 · Clear`,
+  `Switch → City West · or ← Harbour`, `Trailing switch · set for you` (or `SET AGAINST YOU`).
+  Opposite-facing items say `(opposite)` on the same line instead of adding a line.
+- Track and signal state lines are short: `Occupied`, `Reserved by you`, `AI reserved`,
+  `Occupied · AI reserved`.
+
+**Reservations**
+- A signal block you reserved (comms radio, signal button or DVSignals console) now says
+  `Reserved by you` instead of "owner unknown". AI Traffic reservations still say `AI reserved`.
+  In a multiplayer session a reservation that is not AI says `Reserved by player`, because the
+  HUD cannot tell which player made it. Anything else still says only `Reserved`.
+
+**Train details**
+- New **Train mass** metric: the whole coupled consist including cargo, in tonnes by default
+  (kg and lb selectable). **Vehicle mass** is still the single vehicle. The train line under the
+  metrics now reads `Train · 12 cars · 180 m · 640 t total`.
+- The car list no longer runs off the right edge of a narrow window. When the columns don't fit,
+  the table continues in another band below, repeating the car numbers. Every column and value is kept.
+
+**Settings**
+- New **Route range** box at the top of the HUD settings with 5/10/15/20/25 km look-ahead buttons
+  and a slider. The old look-ahead field was at the bottom in the collapsed Route collection group.
+  Changing the look-ahead starts a fresh capture.
+- The close-up map range can now go up to 25 km, with quick buttons. If only the close-up map is
+  on, the box says so and points to the continuous full-range graph option.
 
 ## 0.5.8 test candidate
 

@@ -57,6 +57,7 @@ internal static class NativeSignsProgram
         OptionalDiscoveryAndLateRecipeShift();
         TypedSpeedBoards();
         EmptyGeneratorBeforeDebugText();
+        SwitchBoardBranches();
         NativeRouteSignIndex.Reset();
         Console.WriteLine(checks + " actual native-sign index checks passed (reflection/Unity/native boundary doubles; not game acceptance).");
     }
@@ -70,6 +71,26 @@ internal static class NativeSignsProgram
         NativeRouteSignIndex.EnsureTrack(track);
         Check(UnityEngine.Object.FindCalls == 0,
             "Cold route collection must not issue synchronous whole-world type searches");
+    }
+
+    private static void SwitchBoardBranches()
+    {
+        // Native and DoubleTrack switch boards: SpeedLimit then Arrow(k == 0) for each outBranches[k].
+        Prepare(); var track = Track("Switch approach"); var placer = Placer(plans: true);
+        var parts = new[] { Part(SignType.SpeedLimit, "4"), Part(SignType.ArrowLeft, ""),
+            Part(SignType.SpeedLimit, "6"), Part(SignType.ArrowRight, "") };
+        var root = Root(new Vector3(60, 0, 0), parts);
+        placer.AddPlan(track, root.transform.position, false, parts);
+        var speeds = ReadTrack(track).Where(s => s.Kind == RouteEventKind.Speed).OrderBy(s => s.SpeedLimitKph).ToArray();
+        Check(speeds.Length == 2 && speeds[0].SpeedLimitKph == 40 && speeds[0].BranchIndex == 0
+            && speeds[1].SpeedLimitKph == 60 && speeds[1].BranchIndex == 1,
+            "A switch board's limits carry the branch index from the arrow that follows each one");
+        Check(NativeRouteSign.BranchFromFollowingPart("SpeedLimit") == null && NativeRouteSign.BranchFromFollowingPart(null) == null,
+            "An ordinary board has no branch");
+        var plain = Track("Plain board"); var plainRoot = Root(new Vector3(70, 0, 0), new[] { Part(SignType.SpeedLimit, "8"), Part(SignType.Grade, "-1") });
+        placer.AddPlan(plain, plainRoot.transform.position, false, new[] { Part(SignType.SpeedLimit, "8"), Part(SignType.Grade, "-1") });
+        Check(ReadTrack(plain).Where(s => s.Kind == RouteEventKind.Speed).All(s => s.BranchIndex == null),
+            "A limit followed by a grade is not mistaken for a switch board");
     }
 
     private static void EmptyGeneratorBeforeDebugText()
@@ -401,7 +422,7 @@ internal static class NativeSignsProgram
         postfix.Invoke(null, new[] { (object)placer, data, root });
         var entries = ReadTrack(track);
         Check(entries.Count == 2 && entries.Any(e => e.Kind == RouteEventKind.Speed && e.Label == "80 km/h")
-            && entries.Any(e => e.Kind == RouteEventKind.Grade && e.Label == "-1.5 % falling"),
+            && entries.Any(e => e.Kind == RouteEventKind.Grade && e.Label == "-1.5 %"),
             "Actual DoubleTrack placement retains posted speed and signed grade parts");
         Check(entries.All(e => e.Forward && e.Span == 100) && ReadTrack(parallel).Count == 0,
             "DoubleTrack's exact recipe track and direction cannot leak to a parallel road");
@@ -498,7 +519,7 @@ internal static class NativeSignsProgram
         var entries = ReadTrack(a);
         Check(entries.Count == 4, "Captured root retains every sign part and accessory including unavailable accessory");
         Check(entries.Any(s => s.Kind == RouteEventKind.Speed && s.Label == "80 km/h"), "Native speed text is converted using existing native convention");
-        Check(entries.Any(s => s.Kind == RouteEventKind.Grade && s.Label == "-1.5 % falling"), "Native grade uses signed readable description");
+        Check(entries.Any(s => s.Kind == RouteEventKind.Grade && s.Label == "-1.5 %"), "Native grade uses signed readable description");
         Check(entries.All(s => s.Span == 100 && s.Forward), "Captured anchor cancels native pole displacement before projection");
         Check(entries.All(s => s.Fact.Contains("Captured native placement")), "Captured placement evidence remains explicit");
         Check(entries.First().Fact.Contains("raw text: 8") && entries.First().Fact.Contains("prefab: SpeedPrefab"), "Raw text and prefab evidence are retained");

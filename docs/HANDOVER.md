@@ -1,6 +1,9 @@
 # Development status
 
-Current candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint
+Latest: 0.5.9 presentation candidate on local branch claude/0.5.9-presentation, staged (packaged,
+not installed) on 17 December 2026. Installed: 0.5.8. See the last section.
+
+Earlier candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint
 a31abf3. It fixes numeric speed metadata lost during publication, which prevented map number
 colouring. See final sections for evidence. The layout, stable event list, traffic, 20 km range
 and performance corrections remain; game colour/visual acceptance is pending.
@@ -1081,3 +1084,57 @@ code forms, their full IDs and a generic road.
 James authorized installing the completed 0.5.8. The verified 0.5.7 ZIP from the October install
 serves as rollback source. The installation receipt records the exact archives and file hashes.
 Gameplay acceptance belongs to James's next run.
+
+## 0.5.9 presentation candidate - 17 December 2026
+
+James picked up development in a new session and asked for five presentation changes. He also
+asked for a backup of the installed mod and a staged build with a full changelog. The user-facing
+changelog is in README.md under "0.5.9 test candidate".
+
+Starting state: main held an uncommitted 0.5.8 tree. Its docs and info.json match the installed
+copies, and the installed DLL (SHA256 792FED85...2C63) matches artifacts/DadsRouteHUD-0.5.8.zip. That
+tree was committed as checkpoint fe311c3 on the new local branch claude/0.5.9-presentation before
+any change. Installed-mod backup, with a per-file hash receipt and UMM Params.xml:
+artifacts/backups/installed-0.5.8-before-0.5.9-20261217/. The game was running during the copy.
+Settings.xml was copied as it stood, at 15:32 that day.
+
+James's Settings.xml shows a 20 km look-ahead, the close-up map on at 2.5 km, the full-range graph
+off, font 11 and a 332 px details window. His screenshot showed the car list's Res/Cyl/Force
+columns clipped at the right edge. That is the list he meant in item 2, not the route list.
+
+1. Switch speed boards. Read-only decompilation of DV.SignPlacer.dll and DoubleTrack's
+   CustomSignPlacer confirms one board on the switch's in-branch track. It carries
+   `SpeedLimit(...).Arrow(k == 0)` for each outBranches[k], so the arrow names the branch. Parts now
+   carry BranchIndex. During collection, an interval that runs into a switch from its in-branch
+   marks the other limit OtherBranch from `selectedBranch`. It is hidden from the list and map unless
+   the user opts in, and kept for the inspector. RouteEvent.With/At now carry every field, so the
+   shift and merge copies cannot drop the new flag. A service test checks it survives publication.
+2. Shorter rows. Switch rows give the set branch then the alternative. At James's mid-session
+   request the alternative stays on the row, for example `Switch → City West · or ← Harbour`. The
+   station and full branch wording move to the event's Fact for the inspector. Search texts are
+   `…` while mapping, `?` when unknown, and `X?` when a nearer station may be unmapped. Grades read
+   `±N.N %`, numeric limits `Limit N km/h`, and opposing items get an inline `(opposite)`.
+3. Car list. Columns are measured at Layout and packed into bands that fit the window
+   (Route/TableBands.cs), and each band repeats the row key. Nothing is dropped.
+4. Train mass. A new "Train mass" metric sums each car's native massController.TotalMass, in
+   tonnes by default; a "t" unit is registered. It is enabled for existing settings because it is
+   not in their saved disabled set. The train summary line says "total".
+5. Route range. The look-ahead field moved from the collapsed Route collection group to a box at
+   the top of the settings, with 5-25 km buttons and a 1-50 km slider. The close-up range limit
+   rose from 10 to 25 km.
+6. Reservation owner. See OPTIONAL_SIGNAL_ADAPTER.md. A non-AI DVSignals reservation reads "Reserved
+   by you" outside a multiplayer session and "Reserved by player" during one. James asked that AI
+   reservations still read "AI reserved", and they do. One new metadata contract covers
+   Signals.Game.MultiplayerIntegration.IsMpRunning.
+
+Validation: Validate.ps1 builds against the installed game with zero warnings and errors. It runs
+965 checks across ten suites, matches 71/71 metadata contracts, and passes the 14-file artifact
+audit, the 12 isolated installer fixture checks and git diff --check. Windows PowerShell 5.1 needed
+two session-only fixes: System.IO.Compression.FileSystem preloaded, and the x64 dotnet first on
+PATH. Working copies were also normalised to CRLF so git's line-ending warning does not stop the
+run. No script was changed for this.
+
+Not done: no install, no game launch, no gameplay acceptance, no push or release. The
+VALIDATION.md "0.5.9 gameplay acceptance" list is the drive to do. The ownership rule depends on
+the installed DVSignals 1.1.3 and AI Traffic 0.3.0 callers. A future mod that reserves through
+DVSignals would be shown as "you".

@@ -73,6 +73,12 @@ namespace DvMod.HeadsUpDisplay
 }
 namespace Signals.Game
 {
+    /// <summary>Mirrors DVSignals' public flag for a running multiplayer session.</summary>
+    public static class MultiplayerIntegration
+    {
+        public static bool Running;
+        public static bool IsMpRunning => Running;
+    }
     public sealed class SignalManager : DV.Utils.SingletonBehaviour<SignalManager>
     {
         public static int Constructions;

@@ -238,7 +238,7 @@ namespace DvMod.HeadsUpDisplay
 }
 namespace DV.Signs
 {
-    public enum SignType { SpeedLimit, SpeedLimitDual, Grade, WarningBoard }
+    public enum SignType { SpeedLimit, SpeedLimitDual, Grade, WarningBoard, ArrowLeft, ArrowRight }
     public struct SignParameters
     {
         public SignType type;

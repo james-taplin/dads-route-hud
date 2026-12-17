@@ -24,11 +24,17 @@ namespace DvMod.HeadsUpDisplay
         public string Marker { get; }
         public double? SpeedLimitKph { get; }
         public double? AlternateSpeedLimitKph { get; }
+        /// <summary>
+        /// A switch speed board's limit for a branch the switch is not set to. The game places
+        /// both branch limits on one approach board, tagged by arrow with the branch index.
+        /// Kept for the inspector; the list and map hide it unless asked to show it.
+        /// </summary>
+        public bool OtherBranch { get; }
 
         public RouteEvent(string id, double distance, RouteEventKind kind, string label,
             string aspect = "", string colorHex = "", string fact = "", string freshness = "",
             bool appliesToTravel = true, string code = "", string marker = "",
-            double? speedLimitKph = null, double? alternateSpeedLimitKph = null)
+            double? speedLimitKph = null, double? alternateSpeedLimitKph = null, bool otherBranch = false)
         {
             if (double.IsNaN(distance) || double.IsInfinity(distance) || distance < 0)
                 throw new ArgumentOutOfRangeException(nameof(distance));
@@ -45,7 +51,29 @@ namespace DvMod.HeadsUpDisplay
             Marker = marker ?? "";
             SpeedLimitKph = speedLimitKph;
             AlternateSpeedLimitKph = alternateSpeedLimitKph;
+            OtherBranch = otherBranch;
         }
+
+        /// <summary>
+        /// Copies every field, changing only position and the live facts. Copy sites use this so
+        /// a field added later cannot be dropped on the way to the screen.
+        /// </summary>
+        public RouteEvent With(double distance, string fact, string freshness) =>
+            new RouteEvent(Id, distance, Kind, Label, Aspect, ColorHex, fact, freshness, AppliesToTravel,
+                Code, Marker, SpeedLimitKph, AlternateSpeedLimitKph, OtherBranch);
+
+        public RouteEvent At(double distance) => With(distance, Fact, Freshness);
+    }
+
+    /// <summary>Which limits on a switch speed board describe a branch the route does not take.</summary>
+    public static class RouteBranchBoards
+    {
+        /// <summary>
+        /// True only when the board part names a branch, faces the direction of travel and the
+        /// switch's selected branch is known and different. Anything uncertain stays visible.
+        /// </summary>
+        public static bool IsOtherBranch(int? boardBranch, bool appliesToTravel, int? selectedBranch) =>
+            boardBranch.HasValue && appliesToTravel && selectedBranch.HasValue && boardBranch.Value != selectedBranch.Value;
     }
 
     public readonly struct RouteProfilePoint

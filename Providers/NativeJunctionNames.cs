@@ -58,6 +58,10 @@ namespace DvMod.HeadsUpDisplay
 
         public static string Describe(Junction junction, RailTrack approachTrack, bool trailing,
             bool setForRoute, out RouteTurnDirection turn, bool approachForward = true)
+            => Describe(junction, approachTrack, trailing, setForRoute, out turn, out _, approachForward);
+
+        public static string Describe(Junction junction, RailTrack approachTrack, bool trailing,
+            bool setForRoute, out RouteTurnDirection turn, out string detail, bool approachForward = true)
         {
             turn = RouteTurnDirection.Unknown;
             if (geometryChanged) Reset();
@@ -81,10 +85,10 @@ namespace DvMod.HeadsUpDisplay
             else if (junction.selectedBranch >= 0 && junction.selectedBranch < turns.Length)
                 turn = turns[junction.selectedBranch];
             return RouteNaming.JunctionDestinations(stationName,
-                junction.selectedBranch, branches, trailing, setForRoute, Text(map.In), turn, turns);
+                junction.selectedBranch, branches, trailing, setForRoute, Text(map.In), turn, turns, out detail);
         }
 
-        private static string Text(Search? search) => search?.Text ?? "destination unavailable";
+        private static string Text(Search? search) => search?.Text ?? "?";
 
         private static RouteTurnDirection BranchTurn(RailTrack approach, bool forward, Junction.Branch? branch)
         {
@@ -181,9 +185,11 @@ namespace DvMod.HeadsUpDisplay
             {
                 get
                 {
-                    if (!Complete) return "destination being mapped";
-                    if (destination.Length == 0) return "destination unknown";
-                    return partial ? destination + " (nearest known; route data incomplete)" : destination;
+                    // Short forms for the driving list: "…" while mapping, "?" when no station
+                    // is reachable, and a trailing "?" when a nearer one may be unmapped.
+                    if (!Complete) return "…";
+                    if (destination.Length == 0) return "?";
+                    return partial ? destination + "?" : destination;
                 }
             }
 

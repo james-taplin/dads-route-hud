@@ -18,16 +18,19 @@ namespace UnityEngine
     }
     public static class Mathf { public static float Lerp(float a, float b, float t) => a + (b - a) * Math.Max(0, Math.Min(1, t)); }
     public sealed class GUIStyle { }
+    public sealed class GUILayoutOption { }
     public static class GUI { public static Color contentColor; }
     public static class GUILayout
     {
         public static readonly List<string> Labels = new List<string>();
-        public static void BeginHorizontal() { }
+        public static int Bands;
+        public static void BeginHorizontal() => Bands++;
         public static void EndHorizontal() { }
-        public static void BeginVertical() { }
+        public static void BeginVertical(params GUILayoutOption[] options) { }
         public static void EndVertical() { }
-        public static void Label(string value, GUIStyle style) => Labels.Add(value);
+        public static void Label(string value, GUIStyle style, params GUILayoutOption[] options) => Labels.Add(value);
         public static void Space(float value) { }
+        public static GUILayoutOption Width(float value) => new GUILayoutOption();
     }
 }
 namespace DV
@@ -143,6 +146,11 @@ namespace DvMod.HeadsUpDisplay
         public static readonly Dictionary<string, IDataProvider> Providers = new Dictionary<string, IDataProvider>();
         public static IDataProvider? GetProvider(string label) => Providers.TryGetValue(label, out var provider) ? provider : null;
     }
-    public static class Styles { public static readonly UnityEngine.GUIStyle noWrap = new UnityEngine.GUIStyle(), rightAlign = new UnityEngine.GUIStyle(); }
+    public static class Styles
+    {
+        public static readonly UnityEngine.GUIStyle noWrap = new UnityEngine.GUIStyle(), rightAlign = new UnityEngine.GUIStyle();
+        // A fixed advance per character stands in for Unity's text measurement.
+        public static float TextWidth(string text, UnityEngine.GUIStyle style) => text.Length * 7;
+    }
     public static class Overlay { public const int ColumnSpacing = 6; }
 }

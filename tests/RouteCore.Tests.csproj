@@ -24,5 +24,6 @@
     <Compile Include="../Route/RouteSpeed.cs" />
     <Compile Include="../Route/RouteTraffic.cs" />
     <Compile Include="../Route/RouteMapLabels.cs" />
+    <Compile Include="../Route/TableBands.cs" />
   </ItemGroup>
 </Project>

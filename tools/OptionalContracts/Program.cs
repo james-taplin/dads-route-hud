@@ -35,6 +35,7 @@ var contracts = new Contract[]
     new("DVSignals/Signals.Game.dll", "Signals.Game.Aspects.IAspect", "method", "GetDefinition", 0, false),
     new("DVSignals/Signals.Game.dll", "Signals.Game.Railway.TrackChecker", "method", "IsOccupied", 2, true),
     new("DVSignals/Signals.Game.dll", "Signals.Game.Railway.TrackReserver", "method", "IsTrackReserved", 2, true),
+    new("DVSignals/Signals.Game.dll", "Signals.Game.MultiplayerIntegration", "property", "IsMpRunning"),
     new("DVSignals/Signals.Game.dll", "Signals.Game.TrackDirection", "literal", "Out", Literal: 0),
     new("DVSignals/Signals.Game.dll", "Signals.Game.TrackDirection", "literal", "In", Literal: 1),
     new("DVSignals/Signals.Common.dll", "Signals.Common.CrossingCheckMode", "literal", "Ignore", Literal: 0),

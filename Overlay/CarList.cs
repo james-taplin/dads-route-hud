@@ -211,7 +211,17 @@ namespace DvMod.HeadsUpDisplay
         private static string? lastFailure;
         private static CarRow[] currentRows = Array.Empty<CarRow>();
         private static CarRow[] displayedRows = Array.Empty<CarRow>();
-        private static bool showStress, showCoupler, showJobs, showDestinations, showBrakes;
+        private sealed class Column
+        {
+            public string Heading = "";
+            public Func<CarRow, string> Value = null!;
+            public Func<CarRow, Color>? Color;
+            public bool RightAlign;
+            public float Width;
+        }
+        private static readonly List<Column> columns = new List<Column>();
+        private static IReadOnlyList<IReadOnlyList<int>> bands = Array.Empty<IReadOnlyList<int>>();
+        private static float keyWidth;
 
         /// <summary>A fully sampled row: drawing never dereferences live cars, jobs or tracks.</summary>
         private sealed class CarRow
@@ -279,15 +289,45 @@ namespace DvMod.HeadsUpDisplay
         }
 
         /// <summary>Freeze the row array and columns together for Layout through Repaint.</summary>
-        public static void PrepareLayout(Settings.TrainInfoSettings settings)
+        public static void PrepareLayout(Settings.TrainInfoSettings settings) => PrepareLayout(settings, float.PositiveInfinity);
+
+        /// <summary>
+        /// Freezes rows and columns, measuring each column so the table can be split into bands
+        /// that fit <paramref name="availableWidth"/> instead of running off the window's edge.
+        /// </summary>
+        public static void PrepareLayout(Settings.TrainInfoSettings settings, float availableWidth)
         {
             displayedRows = currentRows;
-            showStress = settings.showCarStress;
-            showCoupler = showStress && Registry.GetProvider("Front coupler") != null;
-            showJobs = settings.showCarJobs;
-            showDestinations = settings.showCarDestinations;
-            showBrakes = settings.showCarBrakeStatus;
+            columns.Clear();
+            Add("ID", row => row.Id, row => row.IdColor);
+            if (settings.showCarStress) Add("Derail", row => row.Stress, row => row.StressColor, rightAlign: true);
+            if (settings.showCarStress && Registry.GetProvider("Front coupler") != null)
+                Add("Coupler", row => row.Coupler, row => row.CouplerColor, rightAlign: true);
+            if (settings.showCarJobs) Add("Job", row => row.Job, row => row.JobColor);
+            if (settings.showCarDestinations) Add("Destination", row => row.Destination, row => row.DestinationColor);
+            if (settings.showCarBrakeStatus)
+            {
+                Add("Pipe", row => row.Pipe);
+                Add("Res", row => row.Reservoir);
+                Add("Cyl", row => row.Cylinder);
+                Add("Force", row => row.BrakeForce, rightAlign: true);
+            }
+            keyWidth = Styles.TextWidth(" ", Styles.noWrap);
+            foreach (var row in displayedRows) keyWidth = Math.Max(keyWidth, Styles.TextWidth(row.Range, Styles.noWrap));
+            var widths = new float[columns.Count];
+            for (var index = 0; index < columns.Count; index++)
+            {
+                var column = columns[index];
+                var style = column.RightAlign ? Styles.rightAlign : Styles.noWrap;
+                var width = Styles.TextWidth(column.Heading, Styles.noWrap);
+                foreach (var row in displayedRows) width = Math.Max(width, Styles.TextWidth(column.Value(row), style));
+                widths[index] = column.Width = width;
+            }
+            bands = TableBands.Split(widths, keyWidth, availableWidth, Overlay.ColumnSpacing);
         }
+
+        private static void Add(string heading, Func<CarRow, string> value, Func<CarRow, Color>? color = null, bool rightAlign = false)
+            => columns.Add(new Column { Heading = heading, Value = value, Color = color, RightAlign = rightAlign });
 
         private static CarRow CaptureRow(CarGroup group, Func<Pressure, string> pipe,
             Func<Pressure, string> reservoir, Func<Pressure, string> cylinder)
@@ -317,40 +357,32 @@ namespace DvMod.HeadsUpDisplay
             var savedColor = GUI.contentColor;
             try
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.BeginVertical();
-                GUILayout.Label(" ", Styles.noWrap);
-                foreach (var row in displayedRows) GUILayout.Label(row.Range, Styles.noWrap);
-                GUILayout.EndVertical();
-                DrawColumn("ID", row => row.Id, row => row.IdColor, false);
-                if (showStress) DrawColumn("Derail", row => row.Stress, row => row.StressColor, rightAlign: true);
-                if (showCoupler) DrawColumn("Coupler", row => row.Coupler, row => row.CouplerColor, rightAlign: true);
-                if (showJobs) DrawColumn("Job", row => row.Job, row => row.JobColor);
-                if (showDestinations) DrawColumn("Destination", row => row.Destination, row => row.DestinationColor);
-                if (showBrakes)
+                for (var band = 0; band < bands.Count; band++)
                 {
-                    DrawColumn("Pipe", row => row.Pipe);
-                    DrawColumn("Res", row => row.Reservoir);
-                    DrawColumn("Cyl", row => row.Cylinder);
-                    DrawColumn("Force", row => row.BrakeForce, rightAlign: true);
+                    if (band > 0) GUILayout.Space(Overlay.ColumnSpacing);
+                    GUILayout.BeginHorizontal();
+                    GUILayout.BeginVertical(GUILayout.Width(keyWidth));
+                    GUILayout.Label(" ", Styles.noWrap, GUILayout.Width(keyWidth));
+                    foreach (var row in displayedRows) GUILayout.Label(row.Range, Styles.noWrap, GUILayout.Width(keyWidth));
+                    GUILayout.EndVertical();
+                    foreach (var index in bands[band]) DrawColumn(columns[index]);
+                    GUILayout.EndHorizontal();
                 }
-                GUILayout.EndHorizontal();
             }
             finally { GUI.contentColor = savedColor; }
         }
 
-        private static void DrawColumn(string heading, Func<CarRow, string> value,
-            Func<CarRow, Color>? color = null, bool space = true, bool rightAlign = false)
+        private static void DrawColumn(Column column)
         {
-            if (space) GUILayout.Space(Overlay.ColumnSpacing);
-            var style = rightAlign ? Styles.rightAlign : Styles.noWrap;
-            GUILayout.BeginVertical();
-            GUILayout.Label(heading, Styles.noWrap);
+            GUILayout.Space(Overlay.ColumnSpacing);
+            var style = column.RightAlign ? Styles.rightAlign : Styles.noWrap;
+            GUILayout.BeginVertical(GUILayout.Width(column.Width));
+            GUILayout.Label(column.Heading, Styles.noWrap, GUILayout.Width(column.Width));
             var saved = GUI.contentColor;
             foreach (var row in displayedRows)
             {
-                GUI.contentColor = color?.Invoke(row) ?? saved;
-                GUILayout.Label(value(row), style);
+                GUI.contentColor = column.Color?.Invoke(row) ?? saved;
+                GUILayout.Label(column.Value(row), style, GUILayout.Width(column.Width));
             }
             GUI.contentColor = saved;
             GUILayout.EndVertical();

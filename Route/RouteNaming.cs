@@ -115,36 +115,54 @@ namespace DvMod.HeadsUpDisplay
         }
 
         /// <summary>
-        /// Names native switch branches by their nearest connected station destinations. Each
-        /// arrow comes from travel-relative geometry, never branch order. Missing evidence stays
-        /// explicit while the shared collector maps the native connections.
+        /// Names a switch for the driving list by the branch the route takes, then the other
+        /// way it could go: "Switch → City West · or ← Harbour". The station the switch belongs
+        /// to and the full wording go to <paramref name="detail"/> for the inspector.
+        /// Each arrow comes from travel-relative geometry, never branch order; a missing
+        /// direction gets no arrow rather than an invented one.
         /// </summary>
         public static string JunctionDestinations(string? stationName, int selectedBranch,
             string[] branchDestinations, bool trailing, bool setForRoute, string? onwardDestination,
-            RouteTurnDirection turn, RouteTurnDirection[]? branchTurns = null)
+            RouteTurnDirection turn, RouteTurnDirection[]? branchTurns, out string detail)
         {
             var station = Trim(stationName);
-            var head = station.Length > 0 ? station + " junction" : "Junction";
+            var where = station.Length > 0 ? station + " junction" : "Junction";
             if (trailing)
-                return head + " · trailing, " + (setForRoute ? "set for your route" : "set against you")
-                    + " · " + DirectedDestination(turn, onwardDestination);
-            var text = new StringBuilder(head);
+            {
+                detail = where + "; trailing, " + (setForRoute ? "set for your route" : "set against you")
+                    + "; onward " + DirectedDestination(turn, onwardDestination);
+                return "Trailing switch · " + (setForRoute ? "set for you" : "SET AGAINST YOU");
+            }
+            var text = new StringBuilder(where);
+            string label;
             if (selectedBranch >= 0 && selectedBranch < branchDestinations.Length)
             {
-                text.Append(" · ").Append(DirectedDestination(turn, branchDestinations[selectedBranch])).Append(" [set]");
+                var arrow = RouteTurn.Arrow(turn);
+                label = "Switch " + (arrow.Length > 0 ? arrow + " " : "· ") + Destination(branchDestinations[selectedBranch]);
+                text.Append("; set ").Append(DirectedDestination(turn, branchDestinations[selectedBranch]));
             }
-            else text.Append(" · selected branch unavailable");
+            else
+            {
+                label = "Switch · setting unknown";
+                text.Append("; selected branch unavailable");
+            }
+            var alternatives = new StringBuilder();
             for (var branch = 0; branch < branchDestinations.Length; branch++)
             {
                 if (branch == selectedBranch) continue;
                 var branchTurn = branchTurns != null && branch < branchTurns.Length
                     ? branchTurns[branch] : RouteTurnDirection.Unknown;
-                text.Append("; ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
+                text.Append("; not set ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
+                var arrow = RouteTurn.Arrow(branchTurn);
+                alternatives.Append(alternatives.Length == 0 ? " · or " : ", ")
+                    .Append(arrow.Length > 0 ? arrow + " " : "").Append(Destination(branchDestinations[branch]));
             }
-            return text.ToString();
+            detail = text.ToString();
+            // The alternative stays on the row so both available directions read at a glance.
+            return label + alternatives;
         }
 
-        private static string Destination(string? value) => Trim(value).Length > 0 ? Trim(value) : "destination unknown";
+        private static string Destination(string? value) => Trim(value).Length > 0 ? Trim(value) : "?";
 
         private static string DirectedDestination(RouteTurnDirection turn, string? destination)
         {
@@ -182,13 +200,14 @@ namespace DvMod.HeadsUpDisplay
             return word.Length == 0 ? text : text + ", " + word;
         }
 
-        /// <summary>Signed grade with its sense spelled out, so a sign's number needs no decoding.</summary>
+        /// <summary>Signed grade, such as "+1.3 %" or "-1.4 %", or "level" at zero.</summary>
         public static string GradeText(double percent)
         {
             if (double.IsNaN(percent) || double.IsInfinity(percent)) return "grade unavailable";
             if (percent == 0) return "level";
             var magnitude = Math.Abs(percent).ToString("0.0", CultureInfo.InvariantCulture);
-            return (percent > 0 ? "+" : "-") + magnitude + " % " + (percent > 0 ? "climbing" : "falling");
+            // The sign carries the sense; "Grade -1.4 %" reads at a glance.
+            return (percent > 0 ? "+" : "-") + magnitude + " %";
         }
 
         /// <summary>

@@ -23,10 +23,27 @@ namespace DvMod.HeadsUpDisplay
         public string Fact { get; }
         public double? SpeedLimitKph { get; }
         public double? AlternateSpeedLimitKph { get; }
+        /// <summary>
+        /// The switch branch a speed part describes, or null for an ordinary board. Native and
+        /// DoubleTrack placers both write a switch board as SpeedLimit then Arrow(k == 0) for
+        /// outBranches[k], so ArrowLeft after a limit is branch 0 and ArrowRight is branch 1.
+        /// </summary>
+        public int? BranchIndex { get; }
         internal NativeRouteSign(string sourceId, double span, bool forward, RouteEventKind kind, string label, string fact,
-            double? speedLimitKph = null, double? alternateSpeedLimitKph = null)
+            double? speedLimitKph = null, double? alternateSpeedLimitKph = null, int? branchIndex = null)
         { SourceId = sourceId; Span = span; Forward = forward; Kind = kind; Label = label; Fact = fact;
-            SpeedLimitKph = speedLimitKph; AlternateSpeedLimitKph = alternateSpeedLimitKph; }
+            SpeedLimitKph = speedLimitKph; AlternateSpeedLimitKph = alternateSpeedLimitKph; BranchIndex = branchIndex; }
+
+        /// <summary>Reads the branch from the native type of the part that follows a speed limit.</summary>
+        public static int? BranchFromFollowingPart(string? followingType)
+        {
+            switch (followingType)
+            {
+                case "ArrowLeft": return 0;
+                case "ArrowRight": return 1;
+                default: return null;
+            }
+        }
     }
 
     /// <summary>
@@ -606,9 +623,12 @@ namespace DvMod.HeadsUpDisplay
                     label = RouteSpeed.Number(speed.Value) + (alternate.HasValue ? "/" + RouteSpeed.Number(alternate.Value) : "") + " km/h";
                 else if (kind == RouteEventKind.Grade && TryNumber(part.signText ?? "", out var grade))
                     label = RouteNaming.GradeText(grade);
+                int? branch = kind == RouteEventKind.Speed && index + 1 < parts.Length
+                    ? NativeRouteSign.BranchFromFollowingPart(parts[index + 1].type.ToString()) : null;
                 var fact = evidence + "; native type " + type + "; raw text: " + (part.signText ?? "<null>")
-                    + "; prefab: " + (part.sign != null ? part.sign.name : "<unavailable>");
-                result.Add(new NativeRouteSign(identity + ":part:" + index, span, source.Forward, kind, label, fact, speed, alternate));
+                    + "; prefab: " + (part.sign != null ? part.sign.name : "<unavailable>")
+                    + (branch.HasValue ? "; switch board, branch " + (branch.Value + 1).ToString(CultureInfo.InvariantCulture) : "");
+                result.Add(new NativeRouteSign(identity + ":part:" + index, span, source.Forward, kind, label, fact, speed, alternate, branch));
                 if (part.accessories == null) continue;
                 for (var accessory = 0; accessory < part.accessories.Length; accessory++)
                 {

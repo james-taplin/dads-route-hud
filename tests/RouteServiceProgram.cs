@@ -94,6 +94,7 @@ internal static class RouteServiceProgram
         CheckTopologyInvalidation();
         CheckAnchorJitter(true);
         CheckAnchorJitter(false);
+        CheckSwitchBoardBranches();
         var lifecycleChecks = checks;
         CheckHudTimings();
         Console.WriteLine(lifecycleChecks + " route-service lifecycle checks and " + (checks - lifecycleChecks)
@@ -135,6 +136,40 @@ internal static class RouteServiceProgram
     private static bool HasTimingCalls(string? report, HudTimingStage stage, int calls)
         => report != null && report.Split(';').Any(part => part.Contains(stage + " max=")
             && part.Contains(" calls=" + calls + " "));
+
+    private static void CheckSwitchBoardBranches()
+    {
+        // A switch board sits on the switch's in-branch track, facing the switch. The route runs
+        // into the switch from that in-branch, so the switch's selected branch decides which limit applies.
+        var track = new RailTrack { Length = 450 };
+        var junction = new Junction { inBranch = new Junction.Branch { track = track }, selectedBranch = 0,
+            outBranches = new System.Collections.Generic.List<Junction.Branch> { new Junction.Branch(), new Junction.Branch() } };
+        track.outJunction = junction;
+        var car = new TrainCar();
+        foreach (var bogie in car.Bogies) bogie.track = track;
+        RouteMonitorService.Reset();
+        OptionalSignalTelemetry.Reset();
+        NativeRouteSignIndex.Signs = new[] {
+            new NativeRouteSign { SourceId = "board-left", Span = 440, Forward = true, Kind = RouteEventKind.Speed,
+                Label = "40 km/h", SpeedLimitKph = 40, BranchIndex = 0 },
+            new NativeRouteSign { SourceId = "board-right", Span = 440, Forward = true, Kind = RouteEventKind.Speed,
+                Label = "60 km/h", SpeedLimitKph = 60, BranchIndex = 1 },
+            new NativeRouteSign { SourceId = "board-plain", Span = 200, Forward = true, Kind = RouteEventKind.Speed,
+                Label = "80 km/h", SpeedLimitKph = 80 } };
+        var time = 100f;
+        for (var frame = 0; frame < 64 && !RouteMonitorService.Current.Events.Any(e => e.Id.StartsWith("board-right:")); frame++)
+            Frame(car, time += 0.3f, 10);
+        for (var frame = 0; frame < 4; frame++) Frame(car, time += 0.3f, 10);
+        var events = RouteMonitorService.Current.Events;
+        var left = events.Single(e => e.Id.StartsWith("board-left:"));
+        var right = events.Single(e => e.Id.StartsWith("board-right:"));
+        var plain = events.Single(e => e.Id.StartsWith("board-plain:"));
+        Check(!left.OtherBranch && right.OtherBranch && !plain.OtherBranch,
+            "Only the switch board limit for the branch the switch is not set to is marked, after publication");
+        Check(right.SpeedLimitKph == 60, "The other-branch limit is retained for the inspector, not discarded");
+        RouteMonitorService.Reset();
+        NativeRouteSignIndex.Signs = Array.Empty<NativeRouteSign>();
+    }
 
     private static void CheckPublishedSpeedLimits(string stage)
     {

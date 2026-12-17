@@ -59,7 +59,8 @@ namespace DvMod.HeadsUpDisplay
                 | (settings.showNearProfile ? 4 : 0) | (settings.showOverview ? 8 : 0) | (settings.showNextEvent ? 16 : 0)
                 | (settings.showTracks ? 32 : 0) | (settings.showJunctions ? 64 : 0) | (settings.showSpeeds ? 128 : 0)
                 | (settings.showGrades ? 256 : 0) | (settings.showSignals ? 512 : 0) | (settings.showOtherSigns ? 1024 : 0)
-                | (settings.showOpposite ? 2048 : 0) | (settings.fitRouteToWidth ? 4096 : 0);
+                | (settings.showOpposite ? 2048 : 0) | (settings.fitRouteToWidth ? 4096 : 0)
+                | (settings.showOtherBranchLimits ? 8192 : 0);
             var units = Main.settings.trackInfoSettings.distanceUnits;
             if (ReferenceEquals(snapshot, current) && width == availableWidth && previousKey == flags
                 && previousFont == fontSize && previousNear == settings.nearDistance
@@ -148,6 +149,7 @@ namespace DvMod.HeadsUpDisplay
         {
             var s = Main.settings.layoutSettings;
             if (!s.showOpposite && !item.AppliesToTravel) return false;
+            if (item.OtherBranch && !s.showOtherBranchLimits) return false;
             switch (item.Kind)
             {
                 case RouteEventKind.Track: return s.showTracks;

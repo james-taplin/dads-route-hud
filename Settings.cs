@@ -55,6 +55,7 @@ namespace DvMod.HeadsUpDisplay
                 UnitRegistry.Default.Add(Unit.Of<Dimensions.MassFlow>("kg/h", 1, QuantitiesNet.Units.Kilogram / QuantitiesNet.Units.Hour));
                 UnitRegistry.Default.Add(Unit.Of<Dimensions.MassFlow>("lb/h", 1, QuantitiesNet.Units.Pound / QuantitiesNet.Units.Hour));
                 UnitRegistry.Default.Add(Unit.Of<Dimensions.Power>("btu/m", 1, QuantitiesNet.Units.Btu / QuantitiesNet.Units.Minute));
+                UnitRegistry.Default.Add(Unit.Of<Dimensions.Mass>("t", 1000, QuantitiesNet.Units.Kilogram));
             }
 
             public class ProviderSettings
@@ -303,7 +304,7 @@ namespace DvMod.HeadsUpDisplay
             {
                 { Dimensions.Force.dimension, new List<string>() { "kN", "lbf" } },
                 { Dimensions.Length.dimension, new List<string>() { "m", "ft" } },
-                { Dimensions.Mass.dimension, new List<string>() { "kg", "lb" } },
+                { Dimensions.Mass.dimension, new List<string>() { "kg", "lb", "t" } },
                 { Dimensions.Power.dimension, new List<string>() { "kW", "hp", "btu/m" } },
                 { Dimensions.Pressure.dimension, new List<string>() { "bar", "psi" } },
                 { Dimensions.Velocity.dimension, new List<string>() { "km/h", "mph" } },
@@ -353,6 +354,8 @@ namespace DvMod.HeadsUpDisplay
                     {
                         providerLabel = label,
                         precision = provider is IQuantityProvider quantity && quantity.Dimension.Equals(Dimensions.Pressure.dimension) ? 1 : 0,
+                        // A whole consist reads best in tonnes; the unit stays selectable.
+                        unitSymbol = label == "Train mass" ? "t" : "",
                     };
                     providerSettings.Add(settings);
                     providerIndex.Add(label, settings);
@@ -384,7 +387,8 @@ namespace DvMod.HeadsUpDisplay
             [Draw("Enable")] public bool enabled = true;
             // Retained for saved-settings compatibility, never a route collection cap.
             public int maxEventCount = 10;
-            [Draw("Look-ahead metres (max 50000)", VisibleOn = "enabled|true")] public double maxEventSpan = 50000;
+            // Drawn in the Route range box at the top of the settings, not in this collapsed group.
+            public double maxEventSpan = 50000;
             [Draw("Distance units", Type = DrawType.ToggleGroup)] public EventDistanceUnits distanceUnits = EventDistanceUnits.m;
         }
 
@@ -440,6 +444,8 @@ namespace DvMod.HeadsUpDisplay
             public bool showSignals = true;
             public bool showOtherSigns = true;
             public bool showOpposite = true;
+            /// <summary>Switch-board limits for branches the switch is not set to; hidden by default.</summary>
+            public bool showOtherBranchLimits;
             public int fontSize = 15;
             public int columns = 2;
             public float backgroundOpacity = 0.72f;
@@ -487,6 +493,7 @@ namespace DvMod.HeadsUpDisplay
         public void Draw()
         {
             ClampLayout();
+            DrawRouteRange();
             GUILayout.Label("HUD layout");
             GUILayout.BeginVertical("box");
             layoutSettings.showHud = GUILayout.Toggle(layoutSettings.showHud, "Show HUD window");
@@ -528,7 +535,7 @@ namespace DvMod.HeadsUpDisplay
             else if (layoutSettings.displayMode == LayoutSettings.DisplayMode.Compact) WindowSize("Compact HUD", ref compactSize);
             else WindowSize("Driving strip", ref hudSize);
             if (layoutSettings.popOutGraph) WindowSize("Separate route window", ref graphSize);
-            UnityModManager.UI.DrawIntField(ref layoutSettings.nearDistance, "Optional close-up range, metres (250-10000)");
+            UnityModManager.UI.DrawIntField(ref layoutSettings.nearDistance, "Optional close-up range, metres (250-25000)");
             UnityModManager.UI.DrawIntField(ref layoutSettings.profileHeight, "Grade profile height (20-300)");
             Opacity("HUD background", ref layoutSettings.backgroundOpacity);
             Opacity("HUD text and graphics", ref layoutSettings.contentOpacity);
@@ -554,6 +561,8 @@ namespace DvMod.HeadsUpDisplay
             layoutSettings.showSignals = GUILayout.Toggle(layoutSettings.showSignals, "Signals and reservation facts");
             layoutSettings.showOtherSigns = GUILayout.Toggle(layoutSettings.showOtherSigns, "Other signs and accessories");
             layoutSettings.showOpposite = GUILayout.Toggle(layoutSettings.showOpposite, "Opposite-facing observations");
+            layoutSettings.showOtherBranchLimits = GUILayout.Toggle(layoutSettings.showOtherBranchLimits,
+                "Switch speed limits for the branch you are not set for");
             if (layoutSettings.inspectEveryEvent)
                 UnityModManager.UI.DrawIntField(ref layoutSettings.inspectorPageSize, "Inspector rows per page (10-100)");
             GUILayout.EndVertical();
@@ -567,6 +576,45 @@ namespace DvMod.HeadsUpDisplay
         public void OnChange()
         {
             ClampLayout();
+        }
+
+        private static readonly double[] LookAheadChoicesKm = { 5, 10, 15, 20, 25 };
+        private static readonly double[] CloseUpChoicesKm = { 2.5, 5, 10, 15, 25 };
+
+        /// <summary>
+        /// The distances that matter most, first and in plain sight: how far ahead the route is
+        /// collected, and how much of it the close-up map shows.
+        /// </summary>
+        private void DrawRouteRange()
+        {
+            GUILayout.Label("Route range");
+            GUILayout.BeginVertical("box");
+            trackInfoSettings.maxEventSpan = RangeRow("Look-ahead (route, signals and signs collected)",
+                trackInfoSettings.maxEventSpan, LookAheadChoicesKm, 1, 50);
+            GUILayout.Label("Changing the look-ahead starts a fresh capture, so the list refills from the train outwards.");
+            if (layoutSettings.showNearProfile)
+                layoutSettings.nearDistance = (int)RangeRow("Close-up map", layoutSettings.nearDistance, CloseUpChoicesKm, 0.25, 25);
+            if (layoutSettings.showNearProfile && !layoutSettings.showOverview)
+                GUILayout.Label("The map is showing the close-up only. Turn on \"Continuous full-range track-ahead graph\" below to map the whole look-ahead.");
+            GUILayout.EndVertical();
+        }
+
+        private static double RangeRow(string label, double metres, double[] choicesKm, double minimumKm, double maximumKm)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{label}: {metres / 1000:0.##} km", GUILayout.Width(360));
+            foreach (var km in choicesKm)
+            {
+                var selected = Math.Abs(metres - km * 1000) < 1;
+                if (GUILayout.Toggle(selected, $"{km:0.#} km", GUI.skin.button, GUILayout.ExpandWidth(false)) && !selected)
+                    metres = km * 1000;
+            }
+            GUILayout.EndHorizontal();
+            var current = (float)(metres / 1000);
+            var next = GUILayout.HorizontalSlider(current, (float)minimumKm, (float)maximumKm);
+            // Only a deliberate drag changes the value; a saved figure outside the slider stays put.
+            if (Math.Abs(next - current) > 0.01f) metres = Math.Round(next * 4) / 4 * 1000;
+            return metres;
         }
 
         private static void Opacity(string label, ref float value)
@@ -635,7 +683,7 @@ namespace DvMod.HeadsUpDisplay
             layoutSettings.fontSize = Mathf.Clamp(layoutSettings.fontSize, 10, 28);
             layoutSettings.columns = Mathf.Clamp(layoutSettings.columns, 1, 8);
             layoutSettings.stripWidth = Mathf.Clamp(layoutSettings.stripWidth, 400, 1800);
-            layoutSettings.nearDistance = Mathf.Clamp(layoutSettings.nearDistance, 250, 10000);
+            layoutSettings.nearDistance = Mathf.Clamp(layoutSettings.nearDistance, 250, 25000);
             layoutSettings.inspectorPageSize = Mathf.Clamp(layoutSettings.inspectorPageSize, 10, 100);
             layoutSettings.profileHeight = Mathf.Clamp(layoutSettings.profileHeight, 20, 300);
             layoutSettings.windowPadding = Mathf.Clamp(layoutSettings.windowPadding, 0, 16);

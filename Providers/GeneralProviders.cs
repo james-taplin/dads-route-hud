@@ -34,6 +34,19 @@ namespace DvMod.HeadsUpDisplay
             Registry.Register(new FloatQueryDataProvider("Brake overheating", car => car.brakeSystem?.heatController?.overheatPercentage, DrivingMath.Percent));
             Registry.Register(new QuantityQueryDataProvider<Dimensions.Mass>("Vehicle mass", car =>
                 car.massController == null ? null : new Quantities.Mass(car.massController.TotalMass, Kilogram)));
+            // The whole coupled consist, loaded cargo included: each car's native TotalMass.
+            Registry.Register(new QuantityQueryDataProvider<Dimensions.Mass>("Train mass", car =>
+            {
+                var cars = car.trainset?.cars;
+                if (cars == null || cars.Count == 0) return null;
+                var total = 0f;
+                foreach (var member in cars)
+                {
+                    if (member == null || member.massController == null) return null;
+                    total += member.massController.TotalMass;
+                }
+                return new Quantities.Mass(total, Kilogram);
+            }));
             Registry.Register(new FloatQueryDataProvider("Kinetic energy", car =>
             {
                 if (car.massController == null) return null;

@@ -11,12 +11,14 @@ namespace DvMod.HeadsUpDisplay
         // Listing it as upcoming makes it appear on each rebase and vanish on movement.
         public static bool IsUpcoming(RouteEvent item) => item.Kind != RouteEventKind.Track || item.Distance > 0;
 
+        /// <summary>
+        /// One short bold line per row: "Limit 40 km/h", "Grade -1.4 %", "Signal 1074 · Clear",
+        /// "Switch → City West". A track or signal adds one short state line such as
+        /// "Occupied · Reserved by you". Provenance and long wording stay in the inspector.
+        /// </summary>
         public static string Description(RouteEvent item)
         {
-            var label = item.Label;
-            if (item.Kind == RouteEventKind.Speed) label = Prefix(label, "Speed limit");
-            else if (item.Kind == RouteEventKind.Grade) label = Prefix(label, "Grade");
-            else if (item.Kind == RouteEventKind.Signal) label = Prefix(label, "Signal");
+            var label = ShortLabel(item);
             var text = Plain(label);
             if (item.Kind == RouteEventKind.Signal)
             {
@@ -29,11 +31,12 @@ namespace DvMod.HeadsUpDisplay
                 else if (item.Marker == RouteTurn.AheadMarker) text = "↑ " + text;
             }
             text = "<color=" + KindColor(item) + "><b>" + text + "</b></color>";
-            // For signs Fact records provenance, raw text and prefab details, not a driving fact.
+            if (!item.AppliesToTravel) text += " <color=#BFC6CE>(opposite)</color>";
+            // A track's or signal's Fact is its live occupancy/reservation state. Other kinds
+            // keep provenance there, which belongs to the inspector rather than the driving list.
             if ((item.Kind == RouteEventKind.Signal || item.Kind == RouteEventKind.Track)
                 && !string.IsNullOrWhiteSpace(item.Fact))
                 text += "\n<color=#FFBD59>" + Plain(item.Fact) + "</color>";
-            if (!item.AppliesToTravel) text += "\n<color=#BFC6CE>Opposite direction</color>";
             return text;
         }
 
@@ -42,7 +45,7 @@ namespace DvMod.HeadsUpDisplay
             if (item.Kind != RouteEventKind.Speed || !item.SpeedLimitKph.HasValue || !item.AppliesToTravel)
                 return Description(item);
             // Preserve the exact measured glyphs; only colour tags change with speed.
-            var text = Plain(Prefix(item.Label, "Speed limit"));
+            var text = Plain(ShortLabel(item));
             var primary = RouteSpeed.Number(item.SpeedLimitKph.Value);
             var secondary = item.AlternateSpeedLimitKph.HasValue ? "/" + RouteSpeed.Number(item.AlternateSpeedLimitKph.Value) : "";
             var reading = primary + secondary;
@@ -55,9 +58,25 @@ namespace DvMod.HeadsUpDisplay
             return "<b>" + text.Substring(0, at) + coloured + text.Substring(at + reading.Length) + "</b>";
         }
 
+        /// <summary>The row's main words. A numeric limit reads "Limit 40 km/h"; a native board
+        /// with no usable number keeps its own name, such as "Speed limit dual · 4/6".</summary>
+        public static string ShortLabel(RouteEvent item)
+        {
+            var label = item.Label;
+            switch (item.Kind)
+            {
+                case RouteEventKind.Speed:
+                    return item.SpeedLimitKph.HasValue ? Prefix(label, "Limit")
+                        : label.StartsWith("Speed limit", StringComparison.OrdinalIgnoreCase) ? label : Prefix(label, "Limit");
+                case RouteEventKind.Grade: return Prefix(label, "Grade");
+                case RouteEventKind.Signal: return Prefix(label, "Signal");
+                default: return label;
+            }
+        }
+
         /// <summary>Moving distances and inspector-only provenance do not change a wrapped description.</summary>
         public static bool SameDescription(RouteEvent first, RouteEvent second) => first.Kind == second.Kind
-            && first.Label == second.Label && first.Marker == second.Marker
+            && first.Label == second.Label && first.Marker == second.Marker && first.OtherBranch == second.OtherBranch
             && first.AppliesToTravel == second.AppliesToTravel
             && first.SpeedLimitKph == second.SpeedLimitKph && first.AlternateSpeedLimitKph == second.AlternateSpeedLimitKph
             && (first.Kind != RouteEventKind.Signal || (first.Aspect == second.Aspect && first.ColorHex == second.ColorHex))

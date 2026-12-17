@@ -55,7 +55,7 @@ git diff --check
 ./tests/Install.Tests.ps1
 ```
 
-Expect zero build warnings/errors and 895 checks across ten suites: 14 driving, 313 route/layout/naming, 118 capture-service lifecycle plus 22 HUD timing, 102 native-geometry, 52 native station/destination, 117 production sign-index, 58 actual optional-adapter, 33 car-list, 51 telemetry/registry and 15 native traffic. The installer fixtures add 12 assertions and the PE contract audit matches 69/69 members. Boundary suites compile actual production code against native/optional/UI test doubles; they do not run Unity. CarList and telemetry use the pinned MIT QuantitiesNet source; they need the submodule, not proprietary references. Run installer fixtures after packaging; they write only below build/, never the actual game. Inspect reference/PE audit, package allowlist/identity/hash and preservation manifest. No static or mandatory optional dependencies; no game/Unity/UMM/Harmony/optional DLLs in the ZIP. Building must leave installed HUD/settings and Params.xml unchanged.
+Expect zero build warnings/errors and 965 checks across ten suites (0.5.9): 14 driving, 319 route/layout/naming, 156 capture-service lifecycle plus 22 HUD timing, 102 native-geometry, 54 native station/destination, 120 production sign-index, 73 actual optional-adapter, 39 car-list, 51 telemetry/registry and 15 native traffic. The installer fixtures add 12 assertions and the PE contract audit matches 71/71 members. Boundary suites compile actual production code against native/optional/UI test doubles; they do not run Unity. CarList and telemetry use the pinned MIT QuantitiesNet source; they need the submodule, not proprietary references. Run installer fixtures after packaging; they write only below build/, never the actual game. Inspect reference/PE audit, package allowlist/identity/hash and preservation manifest. No static or mandatory optional dependencies; no game/Unity/UMM/Harmony/optional DLLs in the ZIP. Building must leave installed HUD/settings and Params.xml unchanged.
 
 ## 0.5.7 staged collector and board-strip candidate - runtime acceptance pending
 
@@ -362,3 +362,22 @@ confirm the resize grip and the scroll bar are still usable and do not sit on to
 Confirm the graph fills the extra width rather than leaving a gap, that the metrics tape and the
 route list columns tighten with it, and that the detached windows can still be dragged by their
 headers. Check at font 10 and 28.
+
+## 0.5.9 gameplay acceptance
+
+None of these is covered by the offline suites; they need a drive.
+
+1. Approach a facing switch with its speed board in range. The list and map show one limit, for
+   the branch the switch is set to. Throw the switch: within a few seconds the other limit replaces
+   it. Tick the new display option and both appear; the inspector always has both.
+2. Read the list at your normal font and window size: switch rows show `Switch → X · or ← Y`,
+   speed rows `Limit N km/h`, grades `Grade ±N %`, and no row needs a second line unless it is a
+   track or signal with an occupancy or reservation state.
+3. Reserve a signal with the comms radio. Its row and the reserved tracks say `Reserved by you`.
+   With AI Traffic running, an AI train's block still says `AI reserved`.
+4. Turn on the car list in the narrow details window. No column is cut off at the right edge;
+   extra columns continue in a band below with the car numbers repeated.
+5. Check the new **Train mass** metric against the train line (`… t total`) and against a known
+   consist. Vehicle mass is unchanged.
+6. In UMM, use the Route range buttons. The footer's `Mapped X / Y` shows the new look-ahead and the
+   list refills. A route that ends early still reports why.

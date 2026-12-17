@@ -363,12 +363,15 @@ namespace DvMod.HeadsUpDisplay
                 yield return 0;
 
                 var signs = NativeRouteSignIndex.EnsureTrack(interval.Track);
+                var setBranch = FacingSelectedBranch(interval);
                 foreach (var sign in signs)
                 {
                     if (!interval.TryProject(sign.Span, out var distance) || AtRepeatedEndpoint(source, distance)) continue;
+                    var applies = sign.Forward == interval.Forward;
                     collectingEvents.Add(new RouteEvent(sign.SourceId + ":encounter:" + index,
-                        distance, sign.Kind, sign.Label, fact: sign.Fact, appliesToTravel: sign.Forward == interval.Forward,
-                        speedLimitKph: sign.SpeedLimitKph, alternateSpeedLimitKph: sign.AlternateSpeedLimitKph));
+                        distance, sign.Kind, sign.Label, fact: sign.Fact, appliesToTravel: applies,
+                        speedLimitKph: sign.SpeedLimitKph, alternateSpeedLimitKph: sign.AlternateSpeedLimitKph,
+                        otherBranch: RouteBranchBoards.IsOtherBranch(sign.BranchIndex, applies, setBranch)));
                     yield return 0;
                 }
 
@@ -398,13 +401,29 @@ namespace DvMod.HeadsUpDisplay
                             && junction.selectedBranch >= 0 && junction.selectedBranch < junction.outBranches.Count
                             && junction.outBranches[junction.selectedBranch]?.track == interval.Track;
                         var junctionLabel = NativeJunctionNames.Describe(junction, interval.Track,
-                            trailing, setForRoute, out var turn, interval.Forward);
+                            trailing, setForRoute, out var turn, out var junctionDetail, interval.Forward);
                         collectingEvents.Add(new RouteEvent("junction:" + junction.GetInstanceID() + ":encounter:" + index,
-                            interval.EndDistance, RouteEventKind.Junction, junctionLabel,
+                            interval.EndDistance, RouteEventKind.Junction, junctionLabel, fact: junctionDetail,
                             code: junction.name, marker: RouteTurn.Marker(turn)));
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The branch selected at the switch this interval runs into from the switch's own
+        /// in-branch, which is the only track the game puts that switch's speed board on.
+        /// Null when the interval stops short of the track end, ends trailing or without a
+        /// switch, or the game reports no usable selection: both limits then stay visible.
+        /// </summary>
+        private static int? FacingSelectedBranch(RouteInterval<RailTrack> interval)
+        {
+            var pointSet = interval.Track.GetKinkedPointSet();
+            if (pointSet == null || interval.EndSpan != (interval.Forward ? pointSet.span : 0)) return null;
+            var junction = interval.Forward ? interval.Track.outJunction : interval.Track.inJunction;
+            if (junction == null || junction.inBranch?.track != interval.Track || junction.outBranches == null
+                || junction.selectedBranch < 0 || junction.selectedBranch >= junction.outBranches.Count) return null;
+            return junction.selectedBranch;
         }
 
         private static bool AtRepeatedEndpoint(RouteWalkBuilder<RailTrack> source, double distance) =>
@@ -567,9 +586,7 @@ namespace DvMod.HeadsUpDisplay
                     fact = OptionalSignalTelemetry.GetTrackReservation(track);
                     freshness = OptionalSignalTelemetry.IsAvailable ? "Local occupancy/reservation observation; " + OptionalSignalTelemetry.Status : "";
                 }
-                events.Add(new RouteEvent(item.Id, item.Distance, item.Kind, item.Label, item.Aspect,
-                    item.ColorHex, fact, freshness, item.AppliesToTravel, item.Code, item.Marker,
-                    item.SpeedLimitKph, item.AlternateSpeedLimitKph));
+                events.Add(item.With(item.Distance, fact, freshness));
             }
             foreach (var signal in OptionalSignalTelemetry.UpcomingSignals)
             {

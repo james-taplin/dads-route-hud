@@ -56,6 +56,24 @@ internal static class CarListProgram
         CarList.Update(selected);
         Check(TestNative.Reads == beforeDraw, "An unchanged consist honors the refresh cadence");
 
+        // A narrow window splits the table into bands instead of running off the right edge.
+        var headings = new[] { "ID", "Derail", "Coupler", "Job", "Destination", "Pipe", "Res", "Cyl", "Force" };
+        GUILayout.Bands = 0;
+        var wide = Draw();
+        Check(GUILayout.Bands == 1 && headings.All(h => wide.Contains(h)), "An unconstrained table stays one band");
+        CarList.PrepareLayout(DvMod.HeadsUpDisplay.Main.settings.trainInfoSettings, 220);
+        GUILayout.Bands = 0;
+        var narrow = Draw();
+        Check(GUILayout.Bands > 1, "A narrow window stacks the table into bands");
+        Check(narrow.Length == wide.Length + (GUILayout.Bands - 1) * 2 && headings.All(h => narrow.Count(l => l == h) == wide.Count(l => l == h)),
+            "Banding keeps every column and cell exactly once, adding only each band's row keys");
+        Check(narrow.Count(l => l == "1–2") == GUILayout.Bands, "Every band repeats the row key so rows stay identifiable");
+        Check(Cell(narrow, "Force") == wide[Array.IndexOf(wide, "Force") + 1], "Banding does not change any cell");
+        CarList.PrepareLayout(DvMod.HeadsUpDisplay.Main.settings.trainInfoSettings);
+        var split = TableBands.Split(new float[] { 50, 50, 50, 300 }, 20, 150, 6);
+        Check(split.Count == 3 && split[0].Count == 2 && split[1].Count == 1 && split[2].Count == 1 && split[2][0] == 3,
+            "Bands pack in order and an over-wide column still gets its own band");
+
         var c = Train(MakeCar("C"));
         CarList.Update(c);
         Check(Cell(Draw(), "ID") == "A", "A new Update cannot change rows mid-IMGUI cycle");
