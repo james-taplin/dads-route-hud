@@ -12,8 +12,8 @@ namespace DvMod.HeadsUpDisplay
         public static bool IsUpcoming(RouteEvent item) => item.Kind != RouteEventKind.Track || item.Distance > 0;
 
         /// <summary>
-        /// One short bold line per row: "Limit 40 km/h", "Grade -1.4 %", "Signal 1074 · Clear",
-        /// "Switch → City West". A track or signal adds one short state line such as
+        /// One short bold line per row: "40 km/h", "-1.4 %", "1074 · Clear",
+        /// "Switch → MF (set) / ↑ HB". A track or signal adds one short state line such as
         /// "Occupied · Reserved by you". Provenance and long wording stay in the inspector.
         /// </summary>
         public static string Description(RouteEvent item)
@@ -58,18 +58,18 @@ namespace DvMod.HeadsUpDisplay
             return "<b>" + text.Substring(0, at) + coloured + text.Substring(at + reading.Length) + "</b>";
         }
 
-        /// <summary>The row's main words. A numeric limit reads "Limit 40 km/h"; a native board
-        /// with no usable number keeps its own name, such as "Speed limit dual · 4/6".</summary>
+        /// <summary>The row's main words with no kind prefix: "40 km/h", "-1.4 %", "level",
+        /// "S66 · Hp 1". A native board with no usable number keeps its own name, such as
+        /// "Speed limit dual · 4/6", because that name is what identifies it.</summary>
         public static string ShortLabel(RouteEvent item)
         {
             var label = item.Label;
             switch (item.Kind)
             {
                 case RouteEventKind.Speed:
-                    return item.SpeedLimitKph.HasValue ? Prefix(label, "Limit")
-                        : label.StartsWith("Speed limit", StringComparison.OrdinalIgnoreCase) ? label : Prefix(label, "Limit");
-                case RouteEventKind.Grade: return Prefix(label, "Grade");
-                case RouteEventKind.Signal: return Prefix(label, "Signal");
+                    return item.SpeedLimitKph.HasValue ? Unprefix(label, "Limit") : label;
+                case RouteEventKind.Grade: return Unprefix(label, "Grade");
+                case RouteEventKind.Signal: return Unprefix(label, "Signal");
                 default: return label;
             }
         }
@@ -77,6 +77,7 @@ namespace DvMod.HeadsUpDisplay
         /// <summary>Moving distances and inspector-only provenance do not change a wrapped description.</summary>
         public static bool SameDescription(RouteEvent first, RouteEvent second) => first.Kind == second.Kind
             && first.Label == second.Label && first.Marker == second.Marker && first.OtherBranch == second.OtherBranch
+            && first.TrailingSetForRoute == second.TrailingSetForRoute && first.NamedTrack == second.NamedTrack
             && first.AppliesToTravel == second.AppliesToTravel
             && first.SpeedLimitKph == second.SpeedLimitKph && first.AlternateSpeedLimitKph == second.AlternateSpeedLimitKph
             && (first.Kind != RouteEventKind.Signal || (first.Aspect == second.Aspect && first.ColorHex == second.ColorHex))
@@ -119,14 +120,19 @@ namespace DvMod.HeadsUpDisplay
             }
         }
 
-        private static string Prefix(string value, string prefix) => value.StartsWith(prefix,
-            StringComparison.OrdinalIgnoreCase) ? value : prefix + (value.Length > 0 ? " " + value : "");
+        /// <summary>Drops a leading kind word, keeping the label whole if nothing would remain.</summary>
+        private static string Unprefix(string value, string prefix)
+        {
+            if (!value.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase)) return value;
+            var rest = value.Substring(prefix.Length).TrimStart(' ', '·', ':');
+            return rest.Length > 0 ? rest : value;
+        }
 
         private static string KindColor(RouteEvent item)
         {
             switch (item.Kind)
             {
-                case RouteEventKind.Track: return "#7EDDE8";
+                case RouteEventKind.Track: return item.NamedTrack ? "#FFFFFF" : "#7EDDE8";
                 case RouteEventKind.Speed: return "#FFD166";
                 case RouteEventKind.Grade: return "#9DDB96";
                 case RouteEventKind.Junction: return "#D7B1FF";

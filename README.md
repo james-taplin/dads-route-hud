@@ -51,9 +51,35 @@ The walker has no old 100-track, 64-signal or presentation-row completion cap. W
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
 
+## 0.6.0 — changelog
+
+Route list and map tidy-up requested after driving 0.5.9.
+
+**Switches**
+- Switch rows use the station codes printed on the game's signs and list every way the switch
+  can go, the set one marked: `Switch → GF (set) / ↑ MF`. When the game gives no usable
+  selection the row reads `Switch ↑ GF / → MF (setting unknown)`. The full station names and
+  wording stay in the inspector.
+- Trailing switches already set for you are hidden by default in the list and map. Tick
+  **Trailing switches already set for you** under the displayed event types to show them again.
+  A trailing switch set against you always shows (`Trailing switch · SET AGAINST YOU`), because
+  that one needs action.
+
+**Shorter rows**
+- Speed rows are the number alone (`30 km/h`), grade rows the gradient alone (`+1.3 %`,
+  `level`) and signal rows start with the signal's own name (`S66 · Hp 1 (Green / Clear)`).
+  A signal with no name of its own still says `Signal`, and a non-numeric board keeps its name.
+
+**Named tracks**
+- Station yard tracks show their station code and track code, `GF · C3LP`, in white in the list.
+  The map's profile line is drawn white along the lengths that run on those tracks. Main line,
+  through and diverging tracks keep their usual colours.
+- To know which track the train is on as it moves, the moving view keeps the track under the
+  train at 0 m. The list still starts with upcoming items.
+
 ## 0.5.9 test candidate — changelog
 
-Presentation changes requested after driving 0.5.8. Built, tested and packaged; not installed.
+Presentation changes requested after driving 0.5.8. Installed 17 December 2026. Superseded by 0.6.0: switch, speed, grade and signal row wording below changed again in 0.6.0.
 
 **Route list and map**
 - A switch's speed board carries one limit per branch. The HUD now hides the limit for the branch

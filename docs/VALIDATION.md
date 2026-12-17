@@ -55,7 +55,7 @@ git diff --check
 ./tests/Install.Tests.ps1
 ```
 
-Expect zero build warnings/errors and 965 checks across ten suites (0.5.9): 14 driving, 319 route/layout/naming, 156 capture-service lifecycle plus 22 HUD timing, 102 native-geometry, 54 native station/destination, 120 production sign-index, 73 actual optional-adapter, 39 car-list, 51 telemetry/registry and 15 native traffic. The installer fixtures add 12 assertions and the PE contract audit matches 71/71 members. Boundary suites compile actual production code against native/optional/UI test doubles; they do not run Unity. CarList and telemetry use the pinned MIT QuantitiesNet source; they need the submodule, not proprietary references. Run installer fixtures after packaging; they write only below build/, never the actual game. Inspect reference/PE audit, package allowlist/identity/hash and preservation manifest. No static or mandatory optional dependencies; no game/Unity/UMM/Harmony/optional DLLs in the ZIP. Building must leave installed HUD/settings and Params.xml unchanged.
+Expect zero build warnings/errors and 973 checks across ten suites (0.6.0): 14 driving, 327 route/layout/naming, 156 capture-service lifecycle plus 22 HUD timing, 102 native-geometry, 54 native station/destination, 120 production sign-index, 73 actual optional-adapter, 39 car-list, 51 telemetry/registry and 15 native traffic. The installer fixtures add 12 assertions and the PE contract audit matches 71/71 members. Boundary suites compile actual production code against native/optional/UI test doubles; they do not run Unity. CarList and telemetry use the pinned MIT QuantitiesNet source; they need the submodule, not proprietary references. Run installer fixtures after packaging; they write only below build/, never the actual game. Inspect reference/PE audit, package allowlist/identity/hash and preservation manifest. No static or mandatory optional dependencies; no game/Unity/UMM/Harmony/optional DLLs in the ZIP. Building must leave installed HUD/settings and Params.xml unchanged.
 
 ## 0.5.7 staged collector and board-strip candidate - runtime acceptance pending
 
@@ -381,3 +381,16 @@ None of these is covered by the offline suites; they need a drive.
    consist. Vehicle mass is unchanged.
 6. In UMM, use the Route range buttons. The footer's `Mapped X / Y` shows the new look-ahead and the
    list refills. A route that ends early still reports why.
+
+## 0.6.0 gameplay acceptance
+
+None of these is covered by the offline suites; they need a drive.
+
+1. Approach a facing switch: the row reads `Switch → XX (set) / ↑ YY` with station codes. Throw
+   it and the `(set)` mark moves to the other direction with the next capture.
+2. Trailing switches set for you are gone from the list and map. Tick **Trailing switches already
+   set for you** and they return. Set one against you: it shows even with the option off.
+3. Speed rows show only `N km/h`, grades `+N %`/`-N %`/`level`, and signal rows begin with the
+   signal's name.
+4. Drive through a yard: its tracks read `GF · C3LP` in white, and the map line is white along
+   those tracks and its usual green elsewhere, including the track you are on as you move.

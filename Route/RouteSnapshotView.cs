@@ -18,7 +18,17 @@ namespace DvMod.HeadsUpDisplay
             if (offset == 0) return snapshot;
 
             var firstEvent = FirstEventAtOrAfter(snapshot.Events, offset);
-            var events = new List<RouteEvent>(snapshot.Events.Count - firstEvent);
+            var events = new List<RouteEvent>(snapshot.Events.Count - firstEvent + 1);
+            // Keep the track under the train at the origin, as a fresh capture has it, so the map
+            // still knows which track the first length is on. The list never shows a track at 0.
+            if (offset < snapshot.ReachedDistance && (firstEvent >= snapshot.Events.Count
+                || snapshot.Events[firstEvent].Distance > offset || snapshot.Events[firstEvent].Kind != RouteEventKind.Track))
+                for (var index = firstEvent - 1; index >= 0; index--)
+                    if (snapshot.Events[index].Kind == RouteEventKind.Track)
+                    {
+                        events.Add(snapshot.Events[index].At(0));
+                        break;
+                    }
             for (var index = firstEvent; index < snapshot.Events.Count; index++)
             {
                 var item = snapshot.Events[index];

@@ -30,11 +30,19 @@ namespace DvMod.HeadsUpDisplay
         /// Kept for the inspector; the list and map hide it unless asked to show it.
         /// </summary>
         public bool OtherBranch { get; }
+        /// <summary>
+        /// A trailing switch already set for the track the route is on: nothing to act on, so the
+        /// list and map hide it unless asked. A trailing switch set against you is never flagged.
+        /// </summary>
+        public bool TrailingSetForRoute { get; }
+        /// <summary>A track the game identifies with a station yard and sign code, such as GF · C3LP.</summary>
+        public bool NamedTrack { get; }
 
         public RouteEvent(string id, double distance, RouteEventKind kind, string label,
             string aspect = "", string colorHex = "", string fact = "", string freshness = "",
             bool appliesToTravel = true, string code = "", string marker = "",
-            double? speedLimitKph = null, double? alternateSpeedLimitKph = null, bool otherBranch = false)
+            double? speedLimitKph = null, double? alternateSpeedLimitKph = null, bool otherBranch = false,
+            bool trailingSetForRoute = false, bool namedTrack = false)
         {
             if (double.IsNaN(distance) || double.IsInfinity(distance) || distance < 0)
                 throw new ArgumentOutOfRangeException(nameof(distance));
@@ -52,6 +60,8 @@ namespace DvMod.HeadsUpDisplay
             SpeedLimitKph = speedLimitKph;
             AlternateSpeedLimitKph = alternateSpeedLimitKph;
             OtherBranch = otherBranch;
+            TrailingSetForRoute = trailingSetForRoute;
+            NamedTrack = namedTrack;
         }
 
         /// <summary>
@@ -60,7 +70,7 @@ namespace DvMod.HeadsUpDisplay
         /// </summary>
         public RouteEvent With(double distance, string fact, string freshness) =>
             new RouteEvent(Id, distance, Kind, Label, Aspect, ColorHex, fact, freshness, AppliesToTravel,
-                Code, Marker, SpeedLimitKph, AlternateSpeedLimitKph, OtherBranch);
+                Code, Marker, SpeedLimitKph, AlternateSpeedLimitKph, OtherBranch, TrailingSetForRoute, NamedTrack);
 
         public RouteEvent At(double distance) => With(distance, Fact, Freshness);
     }

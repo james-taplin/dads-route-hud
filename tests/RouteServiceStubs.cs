@@ -85,6 +85,8 @@ namespace DvMod.HeadsUpDisplay
     {
         public static void Reset() { }
         public static void Describe(RailTrack track, out string label, out string code) { label = code = track.name; }
+        public static void Describe(RailTrack track, out string label, out string code, out bool named)
+        { label = code = track.name; named = track.name.Contains(" · "); }
         public static string StationNameForTrack(RailTrack track) => "";
     }
     public static class NativeJunctionNames

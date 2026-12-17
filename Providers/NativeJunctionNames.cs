@@ -203,11 +203,13 @@ namespace DvMod.HeadsUpDisplay
                 if (track == null) { partial = true; FinishIfEmpty(); return; }
                 Watch(track);
                 var station = NativeTrackNames.StationNameForTrack(track);
-                if (station.Length > 0 && (originYard.Length == 0 || track.LogicTrack()?.ID.yardId != originYard))
+                var yard = track.LogicTrack()?.ID.yardId;
+                if (station.Length > 0 && (originYard.Length == 0 || yard != originYard))
                 {
                     // Dijkstra order gives the nearest station by distance along rails,
                     // rather than an alphabetic list or the path with the fewest tracks.
-                    destination = station;
+                    // The station code (GF, MF, HB…) is what the game prints on its own signs.
+                    destination = string.IsNullOrWhiteSpace(yard) ? station : yard!.Trim();
                     remaining.Clear();
                     Complete = true;
                     return;

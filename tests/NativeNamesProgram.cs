@@ -34,15 +34,15 @@ internal static class Program
         var city = Station("CW", "City West");
         city.Logic!.ID.SignIDTrackPart = "1L";
         city.Logic.ID.FullID = "CW-A-01-L";
-        NativeTrackNames.Describe(city, out var label, out var code);
-        Check(label == "City West · A1L" && code == "CW-A-01-L", "Station track shows the native sign code and retains the full source ID");
+        NativeTrackNames.Describe(city, out var label, out var code, out var named);
+        Check(label == "CW · A1L" && code == "CW-A-01-L" && named, "Station track shows its station code and sign code, retains the full source ID and is marked named");
         city.Logic.ID.SignIDSubYardPart = "E";
         city.Logic.ID.SignIDTrackPart = "8I";
         city.Logic.ID.FullID = "CW-E-08-I";
         NativeTrackNames.Describe(city, out label, out code);
-        Check(label == "City West · E8I" && code == "CW-E-08-I", "Inbound track uses the native code with no padded number");
-        NativeTrackNames.Describe(new RailTrack { name = "Road 17", Logic = new LogicTrack { ID = new TrackID { Generic = true, FullID = "#Y-#S-17-#T" } } }, out label, out code);
-        Check(label == "Road 17" && code == "#Y-#S-17-#T", "Generic mainlines keep their road names and raw source IDs");
+        Check(label == "CW · E8I" && code == "CW-E-08-I", "Inbound track uses the native code with no padded number");
+        NativeTrackNames.Describe(new RailTrack { name = "Road 17", Logic = new LogicTrack { ID = new TrackID { Generic = true, FullID = "#Y-#S-17-#T" } } }, out label, out code, out named);
+        Check(label == "Road 17" && code == "#Y-#S-17-#T" && !named, "Generic mainlines keep their road names and raw source IDs");
         NativeTrackNames.Describe(new RailTrack { name = "[track diverging]99", Logic = new LogicTrack { ID = new TrackID { Generic = true } } }, out label, out code);
         Check(label == "Diverging track", "Generic junction track source labels become readable");
         NativeTrackNames.Describe(new RailTrack { name = "[track through]82" }, out label, out code);
@@ -72,24 +72,24 @@ internal static class Program
         Check(Name(junction).Contains("towards …"), "Collection queues mapping without synchronous graph traversal");
         Check(forward.ConnectionReads == 0 && reverse.ConnectionReads == 0, "Description does not traverse the graph");
         Drain(); var text = Name(junction);
-        Check(text.Contains("Switch ↑ City West · or → Sawmill") && text.Contains("set ↑ towards City West; not set → towards Sawmill"), "Both branches show their nearest connected station and physical travel-relative arrows");
+        Check(text.Contains("Switch ↑ CW (set) / → SW") && text.Contains("set ↑ towards CW; not set → towards SW"), "Both branches show their nearest connected station code, the set one marked, with physical travel-relative arrows");
         Check(forward.ConnectionReads == 1 && reverse.ConnectionReads == 1, "Native first=true goes outward and first=false inward");
         var before = forward.ConnectionReads + reverse.ConnectionReads;
         Name(junction); Drain(); Name(junction);
         Check(before == forward.ConnectionReads + reverse.ConnectionReads, "Completed branch searches are reused across captures");
         junction.selectedBranch = 1;
         text = Name(junction);
-        Check(text.Contains("set → towards Sawmill") && text.Contains("↑ towards City West"), "Switch selection relabels cached options without recrawling");
+        Check(text.Contains("set → towards SW") && text.Contains("↑ towards CW") && text.StartsWith("Switch → SW (set) / ↑ CW"), "Switch selection relabels cached options without recrawling");
         Check(!text.Contains("left") && !text.Contains("right"), "Branch order never invents left or right directions");
 
         junction.selectedBranch = 0; // The changed reverse branch is outside the selected route.
         var replacement = Station("FF", "Food Factory");
         reverse.In = new List<Junction.Branch> { new Junction.Branch(replacement) };
         reverse.Regenerate();
-        Check(Name(junction).Contains("towards …") && !Name(junction).Contains("Sawmill"),
+        Check(Name(junction).Contains("towards …") && !Name(junction).Contains("SW"),
             "An off-route searched track's native regeneration retires cached destination labels immediately");
         Drain();
-        Check(Name(junction).Contains("→ towards Food Factory") && !Name(junction).Contains("Sawmill"),
+        Check(Name(junction).Contains("→ towards FF") && !Name(junction).Contains("SW"),
             "Off-route native geometry invalidation resolves the changed branch connection");
         Check(reverse.GeometrySubscribers == 1,
             "Multiple captures share one native invalidation subscription per searched track");
@@ -99,7 +99,7 @@ internal static class Program
         junction.outBranches![0] = new Junction.Branch(harbour);
         Check(Name(junction).Contains("towards …"), "Replacing a root connection invalidates its junction destination cache");
         Drain();
-        Check(Name(junction).Contains("↑ towards Harbour") && !Name(junction).Contains("City West"), "A changed native branch replaces stale station labels");
+        Check(Name(junction).Contains("↑ towards HB") && !Name(junction).Contains("CW"), "A changed native branch replaces stale station labels");
         NativeJunctionNames.Reset();
         Check(reverse.GeometrySubscribers == 0 && forward.GeometrySubscribers == 0,
             "Reset releases all searched-track invalidation subscriptions");
@@ -108,14 +108,14 @@ internal static class Program
         Reset(); var first = Station("A", "First station"); var later = Station("B", "Later station");
         first.Out = new List<Junction.Branch> { new Junction.Branch(later) };
         junction = Switch(new Junction.Branch(first)); Name(junction); Drain(); text = Name(junction);
-        Check(text.Contains("First station") && !text.Contains("Later station") && first.ConnectionReads == 0, "Each path stops at its first named station");
+        Check(text.Contains("towards A") && !text.Contains("towards B") && first.ConnectionReads == 0, "Each path stops at its first named station");
 
         Reset(); var a = Station("A", "Alpha"); var b = Station("B", "Beta");
         var split = new RailTrack { Out = new List<Junction.Branch> { new Junction.Branch(a), new Junction.Branch(b) } };
         junction = Switch(new Junction.Branch(split)); Name(junction); Drain();
-        Check(Name(junction).Contains("towards Alpha") && !Name(junction).Contains("Beta"), "Equal-distance downstream stations resolve deterministically to one nearest next station");
+        Check(Name(junction).Contains("towards A") && !Name(junction).Contains("towards B"), "Equal-distance downstream stations resolve deterministically to one nearest next station");
         junction.inBranch = new Junction.Branch(a, false); Name(junction, true, false); Drain();
-        Check(Name(junction, true, false).Contains("Trailing switch · SET AGAINST YOU | Junction; trailing, set against you; onward towards Alpha (direction unknown)"), "Trailing travel resolves the in-branch away from the junction without inventing a reversal's side");
+        Check(Name(junction, true, false).Contains("Trailing switch · SET AGAINST YOU | Junction; trailing, set against you; onward towards A (direction unknown)"), "Trailing travel resolves the in-branch away from the junction without inventing a reversal's side");
         Check(Name(junction, true, true).Contains("set for your route"), "Trailing switch alignment remains explicit");
 
         Reset(); var loop = new RailTrack(); loop.Out = new List<Junction.Branch> { new Junction.Branch(loop) };
@@ -135,7 +135,7 @@ internal static class Program
         Reset(); a = Station("A", "Alpha");
         split = new RailTrack { Out = new List<Junction.Branch> { new Junction.Branch(new RailTrack { Length = double.NaN }), new Junction.Branch(a) } };
         junction = Switch(new Junction.Branch(split)); Name(junction); Drain();
-        Check(Name(junction).Contains("towards Alpha?"), "An unresolved nearer connection prevents claiming a proven nearest station");
+        Check(Name(junction).Contains("towards A?"), "An unresolved nearer connection prevents claiming a proven nearest station");
 
         CheckNearestAndArrows();
 
@@ -146,12 +146,12 @@ internal static class Program
         junction = Switch(new Junction.Branch(chain)); Name(junction); NativeJunctionNames.Update();
         Check(Name(junction).Contains("towards …"), "Long searches stay incremental after one Update");
         Drain(2000);
-        Check(Name(junction).Contains("towards ?") && !Name(junction).Contains("Beyond work bound"), "Bounded native work reports unknown instead of claiming full destination coverage");
+        Check(Name(junction).Contains("towards ?") && !Name(junction).Contains("towards X"), "Bounded native work reports unknown instead of claiming full destination coverage");
         Check(chain.ConnectionReads == 1, "Long searches do not revisit their starting track");
 
         Reset(); junction = new Junction { inBranch = null, outBranches = null, selectedBranch = 4 };
         text = NativeJunctionNames.Describe(junction, new RailTrack(), false, false, out _);
-        Check(text == "Switch · setting unknown", "Missing branch metadata produces a human-readable unavailable label");
+        Check(text == "Switch (setting unknown)", "Missing branch metadata produces a human-readable unavailable label");
         Console.WriteLine(checks + " native naming/destination checks passed");
     }
 
@@ -165,7 +165,7 @@ internal static class Program
         var middle = new RailTrack { Length = 10, Out = new List<Junction.Branch> { new Junction.Branch(shortLeg) } };
         var start = new RailTrack { Out = new List<Junction.Branch> { new Junction.Branch(longLeg), new Junction.Branch(middle) } };
         var junction = Switch(new Junction.Branch(start)); Name(junction); Drain();
-        Check(Name(junction).Contains("Near station") && !Name(junction).Contains("Far station"),
+        Check(Name(junction).Contains("towards N") && !Name(junction).Contains("towards F"),
             "Nearest means rail distance, even when the nearer station takes more track segments");
         Check(far.ConnectionReads == 0 && near.ConnectionReads == 0,
             "Destination search never traverses beyond a named station");
@@ -179,21 +179,21 @@ internal static class Program
         var rivalLeg = new RailTrack { Length = 100, Out = new List<Junction.Branch> { new Junction.Branch(rival) } };
         start = new RailTrack { Out = new List<Junction.Branch> { new Junction.Branch(longLeg), new Junction.Branch(middle), new Junction.Branch(rivalLeg) } };
         junction = Switch(new Junction.Branch(start)); Name(junction); Drain();
-        Check(Name(junction).Contains("Shared station") && !Name(junction).Contains("Rival station"),
+        Check(Name(junction).Contains("towards S") && !Name(junction).Contains("towards R"),
             "A cheaper route to an already queued track replaces its earlier expensive distance");
 
         Reset();
         var east = Station("E", "East"); east.HeadingX = 1; east.HeadingZ = 0;
         var west = Station("W", "West"); west.HeadingX = -1; west.HeadingZ = 0;
         junction = Switch(new Junction.Branch(east), new Junction.Branch(west)); Name(junction); Drain();
-        Check(Name(junction).Contains("set → towards East; not set ← towards West"), "Arrows follow native departure geometry rather than branch indices");
+        Check(Name(junction).Contains("set → towards E; not set ← towards W"), "Arrows follow native departure geometry rather than branch indices");
         junction.outBranches!.Reverse(); Name(junction); Drain();
-        Check(Name(junction).Contains("set ← towards West; not set → towards East"), "Reordered native branches keep their physical arrows");
+        Check(Name(junction).Contains("set ← towards W; not set → towards E"), "Reordered native branches keep their physical arrows");
         var reverseText = NativeJunctionNames.Describe(junction, junction.inBranch!.track!, false, false, out var resolvedTurn, false);
-        Check(reverseText == "Switch → West · or ← East", "Reversed approach travel reverses left and right");
+        Check(reverseText == "Switch → W (set) / ← E", "Reversed approach travel reverses left and right");
         Check(resolvedTurn == RouteTurnDirection.Right, "The graph marker and selected label use the same resolved direction");
         west.HeadingX = 0;
-        Check(Name(junction).StartsWith("Switch · West · or ") && Name(junction).Contains("; set towards West (direction unknown)"), "Missing native direction gets no invented arrow");
+        Check(Name(junction).StartsWith("Switch W (set) / ") && Name(junction).Contains("; set towards W (direction unknown)"), "Missing native direction gets no invented arrow");
 
         Reset();
         var home = Station("H", "Home station");
@@ -203,14 +203,14 @@ internal static class Program
         junction = Switch(new Junction.Branch(homeExit));
         junction.inBranch = new Junction.Branch(home);
         Name(junction); Drain();
-        Check(Name(junction).Contains("Home station junction; set ↑ towards Next station"),
+        Check(Name(junction).Contains("Home station junction; set ↑ towards N"),
             "An in-station junction resolves the next distinct station rather than naming the current yard as its destination");
         NativeJunctionNames.Reset();
         var genericApproach = new RailTrack();
         Name(junction);
         NativeJunctionNames.Describe(junction, genericApproach, true, true, out _);
         Drain();
-        Check(Name(junction).Contains("towards Next station")
+        Check(Name(junction).Contains("towards N")
             && !NativeJunctionNames.Describe(junction, genericApproach, false, false, out _).Contains("…"),
             "Different approach yards retain independent completed mapping at the same native junction");
         var reads = homeExit.ConnectionReads;

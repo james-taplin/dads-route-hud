@@ -13,13 +13,19 @@ namespace DvMod.HeadsUpDisplay
         public static void Reset() => stationNames.Clear();
 
         /// <summary>
-        /// Names a yard track using its sign code, with the full identifier available separately.
-        /// Generic tracks use the native object name.
+        /// Names a yard track by its station code and sign code, "GF · C3LP", as printed on the
+        /// game's own track signs. The full identifier is available separately. Generic tracks
+        /// use the native object name.
         /// </summary>
         public static void Describe(RailTrack track, out string name, out string code)
+            => Describe(track, out name, out code, out _);
+
+        /// <param name="named">True only for a track with a usable yard and sign code.</param>
+        public static void Describe(RailTrack track, out string name, out string code, out bool named)
         {
             name = "";
             code = "";
+            named = false;
             if (track == null)
             {
                 name = "Unavailable track";
@@ -33,14 +39,14 @@ namespace DvMod.HeadsUpDisplay
                 return;
             }
             var yard = id.yardId?.Trim() ?? "";
-            var station = StationName(yard);
             var trackCode = id.TrackPartOnly.Trim();
             if (yard.Length == 0 || trackCode.Length == 0 || yard.Contains("#") || trackCode.Contains("#"))
             {
-                name = RouteNaming.TrackNameFromParts(yard, id.SignIDSubYardPart, id.SignIDTrackPart, station, track.name);
+                name = RouteNaming.TrackNameFromParts(yard, id.SignIDSubYardPart, id.SignIDTrackPart, StationName(yard), track.name);
                 return;
             }
-            name = (station.Length == 0 ? yard : station) + " · " + trackCode;
+            name = yard + " · " + trackCode;
+            named = true;
         }
 
         /// <summary>The station's display name for a yard, or empty when the game has none.</summary>

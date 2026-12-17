@@ -446,6 +446,9 @@ namespace DvMod.HeadsUpDisplay
             public bool showOpposite = true;
             /// <summary>Switch-board limits for branches the switch is not set to; hidden by default.</summary>
             public bool showOtherBranchLimits;
+            /// <summary>Trailing switches already set for the route; hidden by default. One set
+            /// against you always shows.</summary>
+            public bool showTrailingSwitches;
             public int fontSize = 15;
             public int columns = 2;
             public float backgroundOpacity = 0.72f;
@@ -556,6 +559,8 @@ namespace DvMod.HeadsUpDisplay
             GUILayout.Label("Displayed event types (collection and the complete inspector retain everything)");
             layoutSettings.showTracks = GUILayout.Toggle(layoutSettings.showTracks, "Track entries");
             layoutSettings.showJunctions = GUILayout.Toggle(layoutSettings.showJunctions, "Junctions");
+            layoutSettings.showTrailingSwitches = GUILayout.Toggle(layoutSettings.showTrailingSwitches,
+                "Trailing switches already set for you (one set against you always shows)");
             layoutSettings.showSpeeds = GUILayout.Toggle(layoutSettings.showSpeeds, "Speed signs");
             layoutSettings.showGrades = GUILayout.Toggle(layoutSettings.showGrades, "Grade signs");
             layoutSettings.showSignals = GUILayout.Toggle(layoutSettings.showSignals, "Signals and reservation facts");

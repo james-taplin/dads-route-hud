@@ -126,7 +126,7 @@ internal static class RouteCoreProgram
             "Live list-colour changes preserve measured glyphs and cannot reflow the rows");
         Check(!RouteListText.SameDescription(board, new RouteEvent("dual", 100, RouteEventKind.Speed, board.Label,
             speedLimitKph: 50, alternateSpeedLimitKph: 60)), "Typed speed metadata changes invalidate the cached coloured description");
-        Check(glyphs(listGreen).StartsWith("Limit "), "A numeric limit reads as a short Limit row");
+        Check(glyphs(listGreen).StartsWith("40/60 km/h"), "A numeric limit reads as the number alone, with no Limit prefix");
 
         // Switch boards: the game writes both branch limits on one approach board.
         Check(RouteBranchBoards.IsOtherBranch(1, true, 0) && !RouteBranchBoards.IsOtherBranch(0, true, 0),
@@ -172,19 +172,44 @@ internal static class RouteCoreProgram
         Check(RouteListText.Description(track) == "<color=#7EDDE8><b>Goods Factory · B yard, track 5, loading</b></color>\n<color=#FFBD59>AI reserved</color>",
             "Station track uses its readable name in bold colour and puts reservation on a separate line");
         var sign = new RouteEvent("sign", 100, RouteEventKind.Speed, "60 km/h", fact: "Native recipe; prefab: long-internal-name");
-        Check(RouteListText.Description(sign) == "<color=#FFD166><b>Limit 60 km/h</b></color>" && sign.Fact.Contains("prefab"),
+        Check(RouteListText.Description(sign) == "<color=#FFD166><b>60 km/h</b></color>" && sign.Fact.Contains("prefab"),
             "Speed limit is short, bold and coloured; source diagnostics remain in the inspector");
         var signal = new RouteEvent("signal", 200, RouteEventKind.Signal, "<Signal>", "Clear", "00FF00", "Block occupied");
-        Check(RouteListText.Description(signal) == "<color=#00FF00><b>Signal ‹Signal› · Clear</b></color>\n<color=#FFBD59>Block occupied</color>",
+        Check(RouteListText.Description(signal) == "<color=#00FF00><b>‹Signal› · Clear</b></color>\n<color=#FFBD59>Block occupied</color>",
             "Signal name and aspect are bold with native aspect colour; markup is escaped and facts separated");
         Check(RouteListText.Description(new RouteEvent("bad", 0, RouteEventKind.Signal, "S", colorHex: "red>bad"))
-            == "<color=#C0C0C0><b>Signal S</b></color>", "Invalid native colour cannot become GUI markup");
+            == "<color=#C0C0C0><b>S</b></color>", "Invalid native colour cannot become GUI markup");
         Check(RouteListText.Description(new RouteEvent("switch", 50, RouteEventKind.Junction, "Switch", marker: ">>>"))
             == "<color=#D7B1FF><b>→ Switch</b></color>", "Junction has a clear direction cue and bold colour");
         Check(RouteListText.Description(new RouteEvent("track", 0, RouteEventKind.Track, "Main line", code: "#Y-#S-917-#T"))
             == "<color=#7EDDE8><b>Main line</b></color>", "Placeholder source ID stays out of the driving list");
+        var namedTrack = new RouteEvent("named", 10, RouteEventKind.Track, "GF · C3LP", code: "GF-C-3-LP", namedTrack: true);
+        Check(RouteListText.Description(namedTrack) == "<color=#FFFFFF><b>GF · C3LP</b></color>", "A named yard track is white in the list");
+        Check(!RouteListText.SameDescription(namedTrack, new RouteEvent("named", 10, RouteEventKind.Track, "GF · C3LP", code: "GF-C-3-LP")),
+            "Named-track colour invalidates the cached row");
+        Check(new RouteEvent("t", 1, RouteEventKind.Junction, "Trailing switch · set for you", trailingSetForRoute: true)
+            .At(5).TrailingSetForRoute, "The trailing-set flag survives moving copies");
+        Check(RouteListText.Description(new RouteEvent("signalname", 0, RouteEventKind.Signal, "Signal")) == "<color=#C0C0C0><b>Signal</b></color>",
+            "A signal with no name of its own keeps the word Signal rather than an empty row");
+        var spanEvents = new[]
+        {
+            new RouteEvent("t0", 0, RouteEventKind.Track, "Main line"),
+            new RouteEvent("t1", 100, RouteEventKind.Track, "GF · C3LP", namedTrack: true),
+            new RouteEvent("s", 150, RouteEventKind.Speed, "30 km/h", speedLimitKph: 30),
+            new RouteEvent("t2", 200, RouteEventKind.Track, "GF · C4LP", namedTrack: true),
+            new RouteEvent("t3", 300, RouteEventKind.Track, "Main line"),
+            new RouteEvent("t4", 400, RouteEventKind.Track, "MF · B1L", namedTrack: true)
+        };
+        var spans = new NamedTrackSpans(spanEvents, 450);
+        Check(spans.Count == 2 && spans.Start(0) == 100 && spans.End(0) == 300 && spans.Start(1) == 400 && spans.End(1) == 450,
+            "Named-track map spans run to the next track entry, join neighbours and end at the mapped distance");
+        Check(!spans.Contains(50) && spans.Contains(100) && spans.Contains(299) && !spans.Contains(300) && spans.Contains(420),
+            "Map colouring tests each length against its own span");
+        var edges = new List<double>();
+        spans.EdgesBetween(50, 420, edges);
+        Check(edges.SequenceEqual(new[] { 100d, 300d, 400d }), "A line segment splits at every named-track edge inside it");
         Check(RouteListText.Description(new RouteEvent("grade", 40, RouteEventKind.Grade, "+1.4 % climbing"))
-            == "<color=#9DDB96><b>Grade +1.4 % climbing</b></color>", "Grade has explicit signed wording and a distinct bold colour");
+            == "<color=#9DDB96><b>+1.4 % climbing</b></color>", "Grade has signed wording with no Grade prefix and a distinct bold colour");
         Check(RouteListText.Description(new RouteEvent("speed", 20, RouteEventKind.Speed, "Speed limit dual · 4/6"))
             == "<color=#FFD166><b>Speed limit dual · 4/6</b></color>", "An already named native speed sign gets no duplicate prefix");
         Check(RouteListText.Description(new RouteEvent("opposite", 20, RouteEventKind.Grade, "level", appliesToTravel: false))
@@ -792,12 +817,13 @@ internal static class RouteCoreProgram
         var shifted = RouteSnapshotView.Shift(source, 50);
         Check(shifted.RequestedDistance == 50000 && shifted.ReachedDistance == 250,
             "Shift preserves requested horizon and reports actual remaining captured distance");
-        Check(shifted.Events.Select(e => e.Id).SequenceEqual(new[] { "at-origin", "upcoming", "at-end" })
-            && shifted.Events.Select(e => e.Distance).SequenceEqual(new[] { 0d, 150d, 250d }),
-            "Current view drops passed events and adjusts every retained distance");
-        Check(!shifted.Events[0].AppliesToTravel && shifted.Events[1].Aspect == "RED"
-            && shifted.Events[1].ColorHex == "FF0000" && shifted.Events[1].Fact == "Occupied"
-            && shifted.Events[1].Freshness == "Capture", "Shift preserves opposite-facing and optional observation detail");
+        Check(shifted.Events.Select(e => e.Id).SequenceEqual(new[] { "passed", "at-origin", "upcoming", "at-end" })
+            && shifted.Events.Select(e => e.Distance).SequenceEqual(new[] { 0d, 0d, 150d, 250d }),
+            "Current view drops passed events except the track under the train, held at 0, and adjusts every retained distance");
+        Check(!RouteListText.IsUpcoming(shifted.Events[0]), "The held track under the train is not listed as upcoming");
+        Check(!shifted.Events[1].AppliesToTravel && shifted.Events[2].Aspect == "RED"
+            && shifted.Events[2].ColorHex == "FF0000" && shifted.Events[2].Fact == "Occupied"
+            && shifted.Events[2].Freshness == "Capture", "Shift preserves opposite-facing and optional observation detail");
         Check(shifted.Intervals[0].StartSpan == 60 && shifted.Intervals[0].EndSpan == 110
             && shifted.Intervals[0].StartDistance == 0 && shifted.Intervals[0].EndDistance == 50,
             "Forward current interval is clipped in native spans and route distances");

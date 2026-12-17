@@ -115,11 +115,11 @@ namespace DvMod.HeadsUpDisplay
         }
 
         /// <summary>
-        /// Names a switch for the driving list by the branch the route takes, then the other
-        /// way it could go: "Switch → City West · or ← Harbour". The station the switch belongs
-        /// to and the full wording go to <paramref name="detail"/> for the inspector.
-        /// Each arrow comes from travel-relative geometry, never branch order; a missing
-        /// direction gets no arrow rather than an invented one.
+        /// Names a switch for the driving list with every way it can go, the set one marked:
+        /// "Switch → MF (set) / ↑ HB". The station the switch belongs to and the full wording go
+        /// to <paramref name="detail"/> for the inspector. Each arrow comes from travel-relative
+        /// geometry, never branch order; a missing direction gets no arrow rather than an
+        /// invented one. Destinations are station codes as printed on the game's signs.
         /// </summary>
         public static string JunctionDestinations(string? stationName, int selectedBranch,
             string[] branchDestinations, bool trailing, bool setForRoute, string? onwardDestination,
@@ -134,32 +134,41 @@ namespace DvMod.HeadsUpDisplay
                 return "Trailing switch · " + (setForRoute ? "set for you" : "SET AGAINST YOU");
             }
             var text = new StringBuilder(where);
-            string label;
-            if (selectedBranch >= 0 && selectedBranch < branchDestinations.Length)
+            var known = selectedBranch >= 0 && selectedBranch < branchDestinations.Length;
+            if (known)
             {
-                var arrow = RouteTurn.Arrow(turn);
-                label = "Switch " + (arrow.Length > 0 ? arrow + " " : "· ") + Destination(branchDestinations[selectedBranch]);
+                var label = new StringBuilder("Switch ");
+                label.Append(Choice(turn, branchDestinations[selectedBranch])).Append(" (set)");
                 text.Append("; set ").Append(DirectedDestination(turn, branchDestinations[selectedBranch]));
+                for (var branch = 0; branch < branchDestinations.Length; branch++)
+                {
+                    if (branch == selectedBranch) continue;
+                    var branchTurn = BranchTurn(branchTurns, branch);
+                    text.Append("; not set ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
+                    label.Append(" / ").Append(Choice(branchTurn, branchDestinations[branch]));
+                }
+                detail = text.ToString();
+                return label.ToString();
             }
-            else
-            {
-                label = "Switch · setting unknown";
-                text.Append("; selected branch unavailable");
-            }
-            var alternatives = new StringBuilder();
+            var choices = new StringBuilder();
+            text.Append("; selected branch unavailable");
             for (var branch = 0; branch < branchDestinations.Length; branch++)
             {
-                if (branch == selectedBranch) continue;
-                var branchTurn = branchTurns != null && branch < branchTurns.Length
-                    ? branchTurns[branch] : RouteTurnDirection.Unknown;
-                text.Append("; not set ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
-                var arrow = RouteTurn.Arrow(branchTurn);
-                alternatives.Append(alternatives.Length == 0 ? " · or " : ", ")
-                    .Append(arrow.Length > 0 ? arrow + " " : "").Append(Destination(branchDestinations[branch]));
+                var branchTurn = BranchTurn(branchTurns, branch);
+                text.Append("; ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
+                choices.Append(choices.Length == 0 ? " " : " / ").Append(Choice(branchTurn, branchDestinations[branch]));
             }
             detail = text.ToString();
-            // The alternative stays on the row so both available directions read at a glance.
-            return label + alternatives;
+            return "Switch" + choices + " (setting unknown)";
+        }
+
+        private static RouteTurnDirection BranchTurn(RouteTurnDirection[]? turns, int branch) =>
+            turns != null && branch < turns.Length ? turns[branch] : RouteTurnDirection.Unknown;
+
+        private static string Choice(RouteTurnDirection turn, string? destination)
+        {
+            var arrow = RouteTurn.Arrow(turn);
+            return (arrow.Length > 0 ? arrow + " " : "") + Destination(destination);
         }
 
         private static string Destination(string? value) => Trim(value).Length > 0 ? Trim(value) : "?";

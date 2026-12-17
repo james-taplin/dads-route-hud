@@ -355,10 +355,10 @@ namespace DvMod.HeadsUpDisplay
                     continue;
                 }
                 if (watched.Add(interval.Track)) interval.Track.TrackPointsUpdated += OnGeometryChanged;
-                NativeTrackNames.Describe(interval.Track, out var label, out var trackCode);
+                NativeTrackNames.Describe(interval.Track, out var label, out var trackCode, out var named);
                 var eventId = "track:" + interval.Track.GetInstanceID() + ":" + index;
                 collectingEvents.Add(new RouteEvent(eventId, interval.StartDistance, RouteEventKind.Track,
-                    label, code: trackCode));
+                    label, code: trackCode, namedTrack: named));
                 eventTracks[eventId] = interval.Track;
                 yield return 0;
 
@@ -404,7 +404,8 @@ namespace DvMod.HeadsUpDisplay
                             trailing, setForRoute, out var turn, out var junctionDetail, interval.Forward);
                         collectingEvents.Add(new RouteEvent("junction:" + junction.GetInstanceID() + ":encounter:" + index,
                             interval.EndDistance, RouteEventKind.Junction, junctionLabel, fact: junctionDetail,
-                            code: junction.name, marker: RouteTurn.Marker(turn)));
+                            code: junction.name, marker: RouteTurn.Marker(turn),
+                            trailingSetForRoute: trailing && setForRoute));
                     }
                 }
             }

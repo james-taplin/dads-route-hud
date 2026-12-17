@@ -48,6 +48,9 @@ namespace DvMod.HeadsUpDisplay
         private static Vector2 inspectorScroll;
         private static GUIStyle? inspectorText;
         private static GUIStyle? inspectorHeading;
+        private static NamedTrackSpans? namedSpans;
+        private static readonly List<double> segmentEdges = new List<double>();
+        private static readonly Color ProfileColor = new Color(0.45f, 0.85f, 0.72f);
         public static float Height { get; private set; }
         public static float PlotBackgroundOpacity { get; set; } = 0.72f;
 
@@ -60,13 +63,15 @@ namespace DvMod.HeadsUpDisplay
                 | (settings.showTracks ? 32 : 0) | (settings.showJunctions ? 64 : 0) | (settings.showSpeeds ? 128 : 0)
                 | (settings.showGrades ? 256 : 0) | (settings.showSignals ? 512 : 0) | (settings.showOtherSigns ? 1024 : 0)
                 | (settings.showOpposite ? 2048 : 0) | (settings.fitRouteToWidth ? 4096 : 0)
-                | (settings.showOtherBranchLimits ? 8192 : 0);
+                | (settings.showOtherBranchLimits ? 8192 : 0) | (settings.showTrailingSwitches ? 16384 : 0);
             var units = Main.settings.trackInfoSettings.distanceUnits;
             if (ReferenceEquals(snapshot, current) && width == availableWidth && previousKey == flags
                 && previousFont == fontSize && previousNear == settings.nearDistance
                 && previousProfile == settings.profileHeight && previousUnits == units) return;
             previousKey = flags; previousFont = fontSize; previousNear = settings.nearDistance;
             previousProfile = settings.profileHeight; previousUnits = units;
+            if (!ReferenceEquals(snapshot, current) || namedSpans == null)
+                namedSpans = new NamedTrackSpans(current.Events, current.ReachedDistance);
             snapshot = current;
             width = Mathf.Max(1, availableWidth);
             line = fontSize + 6;
@@ -150,6 +155,7 @@ namespace DvMod.HeadsUpDisplay
             var s = Main.settings.layoutSettings;
             if (!s.showOpposite && !item.AppliesToTravel) return false;
             if (item.OtherBranch && !s.showOtherBranchLimits) return false;
+            if (item.TrailingSetForRoute && !s.showTrailingSwitches) return false;
             switch (item.Kind)
             {
                 case RouteEventKind.Track: return s.showTracks;
@@ -426,11 +432,22 @@ namespace DvMod.HeadsUpDisplay
                 var d2 = Math.Min(end, b.Distance);
                 var e1 = a.Elevation + (b.Elevation - a.Elevation) * (d1 - a.Distance) / (b.Distance - a.Distance);
                 var e2 = a.Elevation + (b.Elevation - a.Elevation) * (d2 - a.Distance) / (b.Distance - a.Distance);
-                var p1 = new Vector2(rect.x + (float)RouteGraphScale.Fraction(d1, start, end) * rect.width,
-                    rect.yMax - 2 - (float)((e1 - low) / span) * (rect.height - 4));
-                var p2 = new Vector2(rect.x + (float)RouteGraphScale.Fraction(d2, start, end) * rect.width,
-                    rect.yMax - 2 - (float)((e2 - low) / span) * (rect.height - 4));
-                DrawLine(p1, p2, new Color(0.45f, 0.85f, 0.72f), 2);
+                // Lengths on named yard tracks draw white, matching their white list rows.
+                if (namedSpans != null) namedSpans.EdgesBetween(d1, d2, segmentEdges); else segmentEdges.Clear();
+                var from = d1;
+                for (var edge = 0; edge <= segmentEdges.Count; edge++)
+                {
+                    var to = edge < segmentEdges.Count ? segmentEdges[edge] : d2;
+                    var ea = e1 + (e2 - e1) * (from - d1) / Math.Max(1e-9, d2 - d1);
+                    var eb = e1 + (e2 - e1) * (to - d1) / Math.Max(1e-9, d2 - d1);
+                    var p1 = new Vector2(rect.x + (float)RouteGraphScale.Fraction(from, start, end) * rect.width,
+                        rect.yMax - 2 - (float)((ea - low) / span) * (rect.height - 4));
+                    var p2 = new Vector2(rect.x + (float)RouteGraphScale.Fraction(to, start, end) * rect.width,
+                        rect.yMax - 2 - (float)((eb - low) / span) * (rect.height - 4));
+                    var named = namedSpans != null && namedSpans.Contains((from + to) / 2);
+                    DrawLine(p1, p2, named ? Color.white : ProfileColor, 2);
+                    from = to;
+                }
             }
         }
 

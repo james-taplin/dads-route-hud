@@ -283,7 +283,7 @@ namespace DvMod.HeadsUpDisplay
             var filterKey = (layout.showTracks ? 1 : 0) | (layout.showJunctions ? 2 : 0)
                 | (layout.showSpeeds ? 4 : 0) | (layout.showGrades ? 8 : 0) | (layout.showSignals ? 16 : 0)
                 | (layout.showOtherSigns ? 32 : 0) | (layout.showOpposite ? 64 : 0)
-                | (layout.showOtherBranchLimits ? 128 : 0);
+                | (layout.showOtherBranchLimits ? 128 : 0) | (layout.showTrailingSwitches ? 256 : 0);
             var units = Main.settings.trackInfoSettings.distanceUnits;
             if (ReferenceEquals(eventSnapshot, route) && eventCapturedWidth == innerWidth
                 && eventFontSize == fontSize && eventPadding == Styles.Padding
