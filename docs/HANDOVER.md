@@ -1,7 +1,7 @@
 # Development status
 
-Latest: 0.5.9 presentation candidate on local branch claude/0.5.9-presentation, staged (packaged,
-not installed) on 17 December 2026. Installed: 0.5.8. See the last section.
+Latest: 0.5.9 presentation candidate on local branch claude/0.5.9-presentation, installed on
+17 December 2026 at James's request. Gameplay acceptance is pending. See the last section.
 
 Earlier candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint
 a31abf3. It fixes numeric speed metadata lost during publication, which prevented map number
@@ -1138,3 +1138,13 @@ Not done: no install, no game launch, no gameplay acceptance, no push or release
 VALIDATION.md "0.5.9 gameplay acceptance" list is the drive to do. The ownership rule depends on
 the installed DVSignals 1.1.3 and AI Traffic 0.3.0 callers. A future mod that reserves through
 DVSignals would be shown as "you".
+
+James then asked for 0.5.9 to be installed, the same evening. It was installed with the game
+closed, using Install.ps1 and the validated ZIP (SHA256 D8050441D42EC0AE9A8552BB5ACCAD82BF57628FC49BE2CA292596650A160BCE).
+Assembly 0.5.9.0; installed DLL SHA256 0F3DC2FF53482179E4A613930300A0D97EA5A65E315C46D24D0B7754D7DA7635.
+All 14 installed package files match the ZIP. Settings.xml and UMM Params.xml are byte-identical to
+their hashes taken just before the install. Route HUD is enabled and Driving HUD disabled. Zero HUD
+shadow caches remain until the next launch. The installer backup and receipt are at
+artifacts/backups/upgrade-0.5.9-b128307fb7994b06823efa331a17b35a/. Settings.xml changed after the
+earlier backup because the game rewrote it on quit, so the installer backup holds the latest copy.
+No game launch, runtime acceptance, push or release is claimed.
