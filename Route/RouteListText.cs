@@ -9,6 +9,14 @@ namespace DvMod.HeadsUpDisplay
     {
         // A track entry at the route origin represents the track under the bogie.
         // Listing it as upcoming makes it appear on each rebase and vanish on movement.
+        /// <summary>
+        /// Unsigned yard structure ("[Y]_..." objects and diverging switch stubs) is left out of
+        /// the list and map. The captured catalogue and inspector keep it.
+        /// </summary>
+        public static bool IsHiddenTrack(RouteEvent item) => item.Kind == RouteEventKind.Track
+            && !item.NamedTrack && (item.Label.StartsWith("[Y]", System.StringComparison.OrdinalIgnoreCase)
+                || item.Label == "Diverging track");
+
         public static bool IsUpcoming(RouteEvent item) => item.Kind != RouteEventKind.Track || item.Distance > 0;
 
         /// <summary>

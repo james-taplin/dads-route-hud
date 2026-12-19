@@ -138,6 +138,7 @@ internal static class Program
         Check(Name(junction).Contains("towards A?"), "An unresolved nearer connection prevents claiming a proven nearest station");
 
         CheckNearestAndArrows();
+        CheckAlignedTracks();
 
         Reset(); var chain = new RailTrack(); var current = chain;
         for (var index = 0; index < 4200; index++)
@@ -153,6 +154,22 @@ internal static class Program
         text = NativeJunctionNames.Describe(junction, new RailTrack(), false, false, out _);
         Check(text == "Switch (setting unknown)", "Missing branch metadata produces a human-readable unavailable label");
         Console.WriteLine(checks + " native naming/destination checks passed");
+    }
+
+    private static void CheckAlignedTracks()
+    {
+        Reset();
+        RailTrack Road(string part) { var track = Station("GF", "Goods Factory"); track.Logic!.ID.SignIDSubYardPart = "D"; track.Logic.ID.SignIDTrackPart = part; return track; }
+        var one = Road("1L"); var two = Road("2S"); var three = Road("3S");
+        var lead = new RailTrack();
+        var ladder = Switch(new Junction.Branch(two), new Junction.Branch(three));
+        ladder.inBranch = new Junction.Branch(lead, false); lead.outJunction = ladder;
+        lead.Out = ladder.outBranches;
+        var junction = Switch(new Junction.Branch(one), new Junction.Branch(lead));
+        Name(junction); Drain();
+        Check(Name(junction).StartsWith("Switch ↑ GF-D-1L (set) / ↑ GF-D-2S"), "Yard roads are named instead of repeating the station code");
+        ladder.selectedBranch = 1;
+        Check(Name(junction).Contains("GF-D-3S") && !Name(junction).Contains("GF-D-2S"), "Yard road names follow points further along as currently set");
     }
 
     private static void CheckNearestAndArrows()
@@ -199,6 +216,7 @@ internal static class Program
         var home = Station("H", "Home station");
         var homeExit = Station("H", "Home station");
         var next = Station("N", "Next station");
+        homeExit.Logic!.ID.SignIDTrackPart = ""; // No signed road here, so the station beyond is named.
         homeExit.Out = new List<Junction.Branch> { new Junction.Branch(next) };
         junction = Switch(new Junction.Branch(homeExit));
         junction.inBranch = new Junction.Branch(home);
@@ -213,13 +231,15 @@ internal static class Program
         Check(Name(junction).Contains("towards N")
             && !NativeJunctionNames.Describe(junction, genericApproach, false, false, out _).Contains("…"),
             "Different approach yards retain independent completed mapping at the same native junction");
-        var reads = homeExit.ConnectionReads;
+        var reads = homeExit.GeometryReads;
         for (var index = 0; index < 4; index++)
         {
             Name(junction);
             NativeJunctionNames.Describe(junction, genericApproach, false, false, out _);
             Drain();
         }
-        Check(homeExit.ConnectionReads == reads, "Alternating approach yards reuse their maps instead of cancelling and restarting searches");
+        Check(homeExit.GeometryReads == reads, "Alternating approach yards reuse their maps instead of cancelling and restarting searches");
+        homeExit.Logic.ID.SignIDTrackPart = "1M";
+        Check(Name(junction).StartsWith("Switch ↑ H-A-1M (set)"), "A switch inside the yard names the signed road it leads to");
     }
 }

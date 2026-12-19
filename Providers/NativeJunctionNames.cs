@@ -14,6 +14,7 @@ namespace DvMod.HeadsUpDisplay
         private const int TracksPerUpdate = 24;
         private const int MaximumDirectedTracks = 4096;
         private const double MaximumDistance = 50000;
+        private const int MaximumAlignedTracks = 128;
         private static readonly Dictionary<(Junction junction, string originYard), BranchMap> maps =
             new Dictionary<(Junction, string), BranchMap>();
         private static readonly Queue<Search> pending = new Queue<Search>();
@@ -81,11 +82,78 @@ namespace DvMod.HeadsUpDisplay
                 branches[index] = Text(map.Out[index]);
                 turns[index] = BranchTurn(approachTrack, approachForward, junction.outBranches![index]);
             }
+            if (!trailing) NameAlignedTracks(junction, originYard, branches);
             if (trailing) turn = BranchTurn(approachTrack, approachForward, junction.inBranch);
             else if (junction.selectedBranch >= 0 && junction.selectedBranch < turns.Length)
                 turn = turns[junction.selectedBranch];
             return RouteNaming.JunctionDestinations(stationName,
                 junction.selectedBranch, branches, trailing, setForRoute, Text(map.In), turn, turns, out detail);
+        }
+
+        /// <summary>
+        /// Station codes cannot tell yard roads apart ("GF / GF"). Where the switch is inside the
+        /// yard, or two branches lead to the same station, name the signed track each branch
+        /// currently leads to instead. Read on every description, so later points are followed
+        /// as they are set now.
+        /// </summary>
+        private static void NameAlignedTracks(Junction junction, string originYard, string[] branches)
+        {
+            var codes = new string[branches.Length];
+            for (var index = 0; index < codes.Length; index++) codes[index] = branches[index].TrimEnd('?');
+            for (var index = 0; index < branches.Length; index++)
+            {
+                var shared = codes[index].Length > 0 && codes[index] != "…"
+                    && Array.FindAll(codes, code => code == codes[index]).Length > 1;
+                if (originYard.Length == 0 && !shared) continue;
+                string yard, label;
+                try
+                {
+                    if (!TryAlignedTrack(junction, junction.outBranches![index], out yard, out label)) continue;
+                }
+                catch (Exception) { continue; }
+                if (shared || yard == originYard) branches[index] = label;
+            }
+        }
+
+        /// <summary>The first signed yard track reached from a branch with the points as set.</summary>
+        private static bool TryAlignedTrack(Junction origin, Junction.Branch? branch,
+            out string yard, out string label)
+        {
+            yard = label = "";
+            var track = branch?.track;
+            var forward = branch != null && branch.first;
+            var seen = new HashSet<DirectedTrack>();
+            while (track != null && seen.Count < MaximumAlignedTracks && seen.Add(new DirectedTrack(track, forward)))
+            {
+                var id = track.LogicTrack()?.ID;
+                if (id != null && !id.IsGeneric())
+                {
+                    var code = id.yardId?.Trim() ?? "";
+                    var sub = id.SignIDSubYardPart?.Trim() ?? "";
+                    var part = id.SignIDTrackPart?.Trim() ?? "";
+                    if (code.Length > 0 && part.Length > 0 && !(code + sub + part).Contains("#"))
+                    {
+                        yard = code;
+                        label = code + "-" + (sub.Length > 0 ? sub + "-" : "") + part;
+                        return true;
+                    }
+                }
+                var junction = forward ? track.outJunction : track.inJunction;
+                if (junction == origin) return false;
+                Junction.Branch? next = null;
+                if (junction == null)
+                {
+                    var connected = forward ? track.GetAllOutBranches() : track.GetAllInBranches();
+                    if (connected != null && connected.Count == 1) next = connected[0];
+                }
+                else if (junction.inBranch?.track != track) next = junction.inBranch;
+                else if (junction.outBranches != null && junction.selectedBranch >= 0
+                    && junction.selectedBranch < junction.outBranches.Count)
+                    next = junction.outBranches[junction.selectedBranch];
+                track = next?.track;
+                forward = next != null && next.first;
+            }
+            return false;
         }
 
         private static string Text(Search? search) => search?.Text ?? "?";

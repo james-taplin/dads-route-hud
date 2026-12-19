@@ -1,7 +1,7 @@
 # Development status
 
-Latest: 0.6.0 on branch claude/0.6.0-route-list (pushed to origin), installed on 17 December 2026
-at James's request. Gameplay acceptance is pending. See the last section.
+Latest: 0.6.1 on branch claude/0.6.0-route-list (committed locally, not pushed), installed on
+19 December 2026 at James's request. Gameplay acceptance is pending. See the last section.
 
 Earlier candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint
 a31abf3. It fixes numeric speed metadata lost during publication, which prevented map number
@@ -1176,3 +1176,23 @@ Installed with the game closed: assembly 0.6.0.0, DLL SHA256
 the ZIP; Settings.xml and Params.xml unchanged. Installer backup of 0.5.9:
 artifacts/backups/upgrade-0.6.0-12cb5813bd8d4f8bb8f6052f2a3bad40/. VALIDATION.md "0.6.0 gameplay
 acceptance" is the drive to do. No release is published.
+
+## 0.6.1 yard roads and unsigned track rows - 19 December 2026
+
+James asked to remove [Y] tracks and "Diverging track" from the list and map, and for yard
+switches to name the track each way leads to (GF-D-1L / GF-D-2S) instead of GF / GF.
+
+- RouteListText.IsHiddenTrack hides them from display only; the catalogue and inspector keep them.
+- NativeJunctionNames follows each branch with the points as currently set to the first signed
+  track (bounded to 128 tracks, not cached). It is used when the switch is in that yard or two
+  branches share a station code; otherwise station codes remain. "Through track" rows are unchanged.
+
+Checks: zero-warning build, all ten suites (977 checks), artifact audit, 12 installer fixtures and
+diff check passed. The optional contract audit could NOT run: AITraffic is not installed. The game
+is at B:\SteamLibrary\steamapps\common\Derail Valley. Validate.ps1 and Install.ps1 needed
+System.IO.Compression.FileSystem loaded first in Windows PowerShell.
+
+Package DadsRouteHUD-0.6.1.zip SHA256 D3DB87FD8EA32E0E8EB1595E3CD6D487778380759744A6317D56CAEBF86E9F5C,
+DLL SHA256 BFAEAA84D661E09D8B4C2ECBF3AF83C85269651E3ECDB625EDBFA790F5C253B9. 14 files verified;
+settings and UMM flags preserved. Backup: artifacts/backups/upgrade-0.6.1-e90bc69ab5704994ba56d0a29376d969/.
+No release is published.

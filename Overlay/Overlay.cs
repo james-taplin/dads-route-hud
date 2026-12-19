@@ -294,7 +294,7 @@ namespace DvMod.HeadsUpDisplay
             var filtered = 0;
             foreach (var item in route.Events)
             {
-                if (!RouteListText.IsUpcoming(item)) continue;
+                if (!RouteListText.IsUpcoming(item) || RouteListText.IsHiddenTrack(item)) continue;
                 if (RouteMonitor.IsVisible(item)) visible.Add(item);
                 else if (!item.AppliesToTravel && !layout.showOpposite) opposingHidden++;
                 else filtered++;

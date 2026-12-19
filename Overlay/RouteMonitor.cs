@@ -152,6 +152,7 @@ namespace DvMod.HeadsUpDisplay
 
         public static bool IsVisible(RouteEvent item)
         {
+            if (RouteListText.IsHiddenTrack(item)) return false;
             var s = Main.settings.layoutSettings;
             if (!s.showOpposite && !item.AppliesToTravel) return false;
             if (item.OtherBranch && !s.showOtherBranchLimits) return false;

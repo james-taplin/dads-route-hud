@@ -163,6 +163,11 @@ internal static class RouteCoreProgram
 
     private static void CompactListText()
     {
+        Check(RouteListText.IsHiddenTrack(new RouteEvent("y", 10, RouteEventKind.Track, "[Y]_[GF]_[--]"))
+            && RouteListText.IsHiddenTrack(new RouteEvent("d", 10, RouteEventKind.Track, "Diverging track"))
+            && !RouteListText.IsHiddenTrack(new RouteEvent("t", 10, RouteEventKind.Track, "Through track"))
+            && !RouteListText.IsHiddenTrack(new RouteEvent("n", 10, RouteEventKind.Track, "GF · D1S", namedTrack: true)),
+            "Only unsigned yard structure and diverging stubs are left out of the list and map");
         Check(!RouteListText.IsUpcoming(new RouteEvent("origin", 0, RouteEventKind.Track, "Current track"))
             && RouteListText.IsUpcoming(new RouteEvent("next", 0.01, RouteEventKind.Track, "Next track"))
             && RouteListText.IsUpcoming(new RouteEvent("signal", 0, RouteEventKind.Signal, "Signal")),
