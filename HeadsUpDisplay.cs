@@ -97,6 +97,7 @@ namespace DvMod.HeadsUpDisplay
                 var car = PlayerManager.Car ?? PlayerManager.LastLoco;
                 var worldReady = AStartGameData.carsAndJobsLoadingFinished && WorldStreamingInit.IsLoaded;
                 NativeTelemetry.Update(worldReady ? car : null);
+                ManagerGuidance.Update(worldReady && settings.trackInfoSettings.enabled ? car : null);
                 CarList.Update(worldReady ? car : null);
                 if (settings.trackInfoSettings.enabled && worldReady)
                 {

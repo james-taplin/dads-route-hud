@@ -1,5 +1,7 @@
 # Development status
 
+0.6.2 adds optional Dad's Route Manager 0.4.0 guidance. ManagerGuidance reads the active mod's GetHudText delegate in Update for the selected car. The overlay captures the result at layout and displays it in the main and detached route windows. Track observations remain based on physical points. The 0.6.1 baseline was verified against its existing ZIP. All ten suites, 71 metadata checks, package audit and 12 installer fixtures passed for the integration. AI Traffic 0.3.0 came from the downloaded archive for offline metadata inspection, all other contract inputs from the installed game. Awaiting James's checks of layout, train changes, pauses, completion and clearing.
+
 Latest: 0.6.1 on branch claude/0.6.0-route-list (committed locally, not pushed), installed on
 19 December 2026 at James's request. Gameplay acceptance is pending. See the last section.
 

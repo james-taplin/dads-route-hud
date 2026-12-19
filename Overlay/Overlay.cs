@@ -116,6 +116,7 @@ namespace DvMod.HeadsUpDisplay
         private float innerWidth;
         private int fontSize, columns;
         private string identity = "", summary = "";
+        private string guidance = "";
         private TrainCar? sampledCar;
         private Rect mainRect, graphRect, metricsRect;
         private float background, content, graphBackground, graphContent;
@@ -145,7 +146,7 @@ namespace DvMod.HeadsUpDisplay
         {
             instance = this;
             drawMain = DrawMainContent;
-            drawGraph = RouteMonitor.DrawPassive;
+            drawGraph = DrawDetachedGraph;
             toggleRoute = ToggleRouteWindow;
             drawMetricContent = DrawMetrics;
             toggleMetrics = () => SetMetricsWindow(!Main.settings.layoutSettings.popOutMetrics);
@@ -268,6 +269,7 @@ namespace DvMod.HeadsUpDisplay
             identity = (metricsDetached && layout.popOutGraph ? "DETAILS" : compact ? "HUD" : "DRIVING") + (sampledCar != null ? $"  {sampledCar.ID}  {sampledCar.carType}" : "  No locomotive selected");
             CopyTrainSettings();
             summary = showMain ? BuildTrainSummary() : "";
+            guidance = ManagerGuidance.Text;
             if (showMain && drawCarList) CarList.PrepareLayout(trainSettings, innerWidth);
             var route = RouteMonitorService.Current;
             if ((showMain && dockGraph) || showGraph)
@@ -379,9 +381,18 @@ namespace DvMod.HeadsUpDisplay
                 used += (used > 0 ? ColumnSpacing : 0) + cellWidth;
             }
         }
+        private void DrawDetachedGraph()
+        {
+            if (guidance.Length > 0)
+                GUILayout.Label(guidance, Styles.wrappedText, GUILayout.Width(graphRect.width - Styles.ContentInset));
+            RouteMonitor.DrawPassive();
+        }
+
         private void DrawMainContent()
         {
             if (dockMetrics) DrawMetrics();
+            if (guidance.Length > 0 && (dockGraph || showEvents || !showGraph))
+                GUILayout.Label(guidance, Styles.wrappedText, GUILayout.Width(innerWidth));
             if (dockGraph) { GUILayout.Space(2); RouteMonitor.DrawPassive(); }
             if (summary.Length > 0) { GUILayout.Space(4); GUILayout.Label(summary, Styles.noWrap, GUILayout.Width(innerWidth)); }
             if (drawCarList) CarList.DrawCarList();

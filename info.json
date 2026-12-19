@@ -2,9 +2,9 @@
   "Id": "DadsRouteHUD",
   "DisplayName": "Dad's Route HUD",
   "Author": "James; based on Zeibach and Koteq (MIT)",
-  "Version": "0.6.1",
+  "Version": "0.6.2",
   "ManagerVersion": "0.32.4.0",
-  "LoadAfter": ["DVCustomCarLoader", "DVSignals", "AITraffic", "DoubleTrack"],
+  "LoadAfter": ["DVCustomCarLoader", "DVSignals", "AITraffic", "DoubleTrack", "DadsRouteManager"],
   "AssemblyName": "DadsRouteHUD.dll",
   "EntryMethod": "DvMod.HeadsUpDisplay.Main.Load"
 }

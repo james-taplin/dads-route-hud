@@ -1,5 +1,7 @@
 # Dad's Route HUD — combined compact and driving-strip HUD
 
+With Dad's Route Manager 0.4.0 active, the HUD shows your train's planned destination, distances and switching status. Track observations still follow the physical points. The guidance row disappears when you clear the route.
+
 One HUD with compact columns or a horizontal driving strip, selected in UMM. Both modes share the retained 50 km route collector, native telemetry and existing-instance signal lookup fix. Based on Zeibach/Koteq's MIT source. The older standalone compact build is retained as a disabled, fixed fallback.
 
 ## UMM controls and independent windows
