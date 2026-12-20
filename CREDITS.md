@@ -1,7 +1,7 @@
 **CREDITS AND LICENSE**\
 \
 **Miles Spielberg / Zeibach / mspielberg** / *original Heads-up Display for Derail Valley, its MIT-licensed implementation, and QuantitiesNet;*\
-**Koteq / Kot** / *Build 99 compatibility contributions used as this fork’s source base;*\
+**Koteq / Kot** / *Build 99 compatibility contributions used as this fork's source base;*\
 **Altfuture** / *Derail Valley;*\
 **Unity Mod Manager and Harmony contributors** / *mod loading and patching infrastructure.*\
 \

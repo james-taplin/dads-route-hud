@@ -1,4 +1,4 @@
-Yet Another HUD — third-party notices
+Yet Another HUD: third-party notices
 
 Public fork: https://github.com/james-taplin/dads-route-hud
 Source imported from the Yet Another HUD development snapshot,

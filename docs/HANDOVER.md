@@ -10,9 +10,9 @@ The current state of development. Earlier, detailed notes are kept in Git histor
 
 ## Waiting for in-game confirmation
 
-- **0.6.6** — signal names and stop wording from the DVSignals default pack. `Reserved by you` wording is the least certain. Other signal packs get only generic clean-up.
-- **0.6.5** — colour-coded route list. Inactive signals, sign poles and unsigned yard pieces are hidden from the list and map (the inspector still has them).
-- **0.6.4 / 0.6.3** — lower memory use. Offline fixtures show large reductions; a matched in-game capture at 10 km is still to do.
+- **0.6.6**: signal names and stop wording from the DVSignals default pack. `Reserved by you` wording is the least certain. Other signal packs get only generic clean-up.
+- **0.6.5**: colour-coded route list. Inactive signals, sign poles and unsigned yard pieces are hidden from the list and map (the inspector still has them).
+- **0.6.4 / 0.6.3**: lower memory use. Offline fixtures show large reductions; a matched in-game capture at 10 km is still to do.
 
 ## Open questions
 

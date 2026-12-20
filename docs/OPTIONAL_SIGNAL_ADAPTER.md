@@ -12,9 +12,9 @@
 
 ## Reading the results
 
-- **Aspects** — names and stop reasons follow the DVSignals default pack. Yellow lamps show as yellow, including `Expect stop`.
-- **Freshness** — DVSignals updates mostly within 1.5 km of the camera, so distant aspects may be stale.
-- **Reservations** — `AI reserved` only when AI Traffic confirms it. A DVSignals reservation without an AI owner reads `Reserved by you`, or `Reserved by player` in multiplayer. Anything uncertain reads `Reserved`.
+- **Aspects**: names and stop reasons follow the DVSignals default pack. Yellow lamps show as yellow, including `Expect stop`.
+- **Freshness**: DVSignals updates mostly within 1.5 km of the camera, so distant aspects may be stale.
+- **Reservations**: `AI reserved` only when AI Traffic confirms it. A DVSignals reservation without an AI owner reads `Reserved by you`, or `Reserved by player` in multiplayer. Anything uncertain reads `Reserved`.
 
 ## Checking compatibility
 

@@ -6,9 +6,9 @@ Yet Another HUD, including its fork additions, is released under the MIT licence
 
 | Source | Revision | Licence |
 | --- | --- | --- |
-| Original HUD, mspielberg/dv-hud | `9acf926a2d7c8512ddb85cbf637b3e4a9bfa6f6f` | MIT, © 2020 Miles Spielberg |
+| Original HUD, mspielberg/dv-hud | `9acf926a2d7c8512ddb85cbf637b3e4a9bfa6f6f` | MIT, (c) 2020 Miles Spielberg |
 | Compatibility base, koteq/dv-hud | `b09fe942ab5118e6aa348a153f686a537a483d0d` | Same MIT text |
-| QuantitiesNet (submodule) | `2b6522cb70df8108af0d96dec6ebdc6c35a673aa` | MIT, © 2021 mspielberg — see [QuantitiesNet.LICENSE](../QuantitiesNet.LICENSE) |
+| QuantitiesNet (submodule) | `2b6522cb70df8108af0d96dec6ebdc6c35a673aa` | MIT, (c) 2021 mspielberg. See [QuantitiesNet.LICENSE](../QuantitiesNet.LICENSE) |
 
 The licence files were compared against the local Git blobs at these revisions (line endings aside). Koteq's commit that contained game DLLs is not part of this repository's history; its source contributions are credited.
 
