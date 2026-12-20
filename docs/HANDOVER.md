@@ -1,5 +1,9 @@
 # Development status
 
+## 0.6.6 signal wording candidate
+
+Read from the installed DVSignals `signal_bundle` (UnityPy) and decompiled `Signals.Game.dll`. Pack name formats hold a literal backslash-n (`{1}\\n{3}`), `Ps`/`Pp` prefix distant/repeater signals and entry signals are bare numbers; `SignalText.SignalName` handles these. `SignalText.AspectText` words the DEFAULT pack's stop ids from their conditions. `RESERVED_SELF` wording is the least certain. Other packs and AI Traffic's own aspect names get only generic cleanup. Runtime acceptance pending.
+
 ## 0.6.5 readable route list candidate
 
 Branch `codex/0.6.4-update-heap`. Display-only rewrite of route list rows, requested by James after reviewing a mockup. Switch labels are now `Switch to X` plus a `\n`-separated second line (`other way ^ Y`); RouteListText splits on the newline and the inspector flattens it. Trailing text is `set against you`. New pure `Route/SignalText.cs` (AspectText, SignalName) is applied in OptionalSignalTelemetry. `RouteListText.IsHiddenRow` (yard structure, Off/inactive signals, Sign pole/Accessory rows) replaces IsHiddenTrack in the list and map filters; catalogue and inspector keep every observation. Palette: station track white, unnamed track #8FA3B5, speed #7CC4FF, grade #D9B38C (`Up`/`Down` words), switch #C9A0FF, against-you #FF7B5C, other direction #6F8296. Unknown: real DVSignals signal names and aspect ids beyond those seen; whether the grade sign is travel-relative; Row text is ASCII only (`-`, `<-`, `->`, `^`, `...`); italics mark second lines, reservation facts, other-direction rows, aspects and unnamed tracks. SignalText caches results so warm signal passes stay at 54,016 bytes. Runtime acceptance pending.
