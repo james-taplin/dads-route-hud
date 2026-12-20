@@ -16,6 +16,30 @@ internal static class RouteServiceProgram
         RouteMonitorService.Update(car);
     }
 
+    private static void MeasureMerge(RouteSnapshot<RailTrack> snapshot)
+    {
+        var events = Enumerable.Range(0, 300).Select(i => new RouteEvent("board" + i, i * 30, RouteEventKind.Speed, "80"));
+        var source = new RouteSnapshot<RailTrack>(1, 10000, 10000, snapshot.Termination, snapshot.Intervals, events,
+            snapshot.Profile, false, "test", "test");
+        var merge = (Func<RouteSnapshot<RailTrack>, RouteSnapshot<RailTrack>>)Delegate.CreateDelegate(
+            typeof(Func<RouteSnapshot<RailTrack>, RouteSnapshot<RailTrack>>),
+            typeof(RouteMonitorService).GetMethod("MergeOptional", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!);
+        var previous = merge(source);
+        var original = previous;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+        {
+            OptionalSignalTelemetry.SampleVersion++;
+            previous = merge(source);
+        }
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
+        Console.WriteLine("300 boards plus one unchanged signal: " + bytes + " bytes per merge");
+        Check(bytes < 2048, "Unchanged publication avoids a full event array copy");
+        Check(ReferenceEquals(previous.Events, original.Events) && !ReferenceEquals(previous, original),
+            "A fresh unchanged sample shares only frozen event storage");
+        Check(previous.Events.Count == 301 && previous.Events[4].Kind == RouteEventKind.Signal, "Repeated merges retain ordered signal");
+    }
+
     private static void Main()
     {
         CheckDiscoveryWait();
@@ -53,6 +77,15 @@ internal static class RouteServiceProgram
         Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal && e.Aspect == "Red")
             && steady.Events.Any(e => e.Kind == RouteEventKind.Signal && e.Aspect == "Green"),
             "Same-status signal refresh updates the display without mutating the previous sample");
+        var previous = RouteMonitorService.Current;
+        OptionalSignalTelemetry.Reservation = "Occupied";
+        OptionalSignalTelemetry.SampleVersion++;
+        Frame(car, 2.8f, 10);
+        Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Track && e.Fact == "Occupied")
+            && !previous.Events.Any(e => e.Kind == RouteEventKind.Track && e.Fact == "Occupied"),
+            "An occupancy-only change replaces the event storage without altering earlier snapshots");
+        OptionalSignalTelemetry.Reservation = "";
+        MeasureMerge(steady);
         var resets = OptionalSignalTelemetry.ResetCount;
         // Finish a replacement after travelling 10 metres on the old capture. The new origin is 20,
         // and must not inherit the old capture's 10-metre offset on its completion frame.

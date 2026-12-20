@@ -29,6 +29,17 @@ internal static class NativeTrafficProgram
         CarSpawner.Instance = new CarSpawner();
         CarSpawner.Instance.AllCars!.AddRange(new[] { player, ownTail, other, wagon, wagon, offRoute, inactive, derailed, broken });
         var route = Route(main); Settle(player, route);
+        var spans = Enumerable.Range(0, 64).Select(i => new RouteInterval<RailTrack>(
+            i == 0 ? main : new RailTrack(), true, 0, 1000, i * 1000, (i + 1) * 1000)).ToArray();
+        var large = new RouteSnapshot<RailTrack>(2, 64000, 64000, RouteWalkTermination.HorizonReached, spans,
+            Array.Empty<RouteEvent>(), Array.Empty<RouteProfilePoint>(), false, "", "");
+        NativeRouteTraffic.Update(player, large);
+        NativeRouteTraffic.Update(player, route);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) NativeRouteTraffic.Update(player, i % 2 == 0 ? large : route);
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
+        Console.WriteLine("Traffic reprojection bytes per alternating route: " + bytes);
+        Check(bytes < 1024, "Traffic reprojection reuses track index storage");
         Check(NativeRouteTraffic.OwnCars.Count == 2 && NativeRouteTraffic.OwnCars.Any(c => c.Id == "own tail"), "The full own consist is retained for the origin schematic even when its tail is outside the captured rails");
         Check(NativeRouteTraffic.OwnCars[0].Id == "own tail" && NativeRouteTraffic.OwnCars[1].Id == "player", "Own schematic follows the native consist order instead of global spawn order");
         Check(NativeRouteTraffic.Markers.Count == 2 && NativeRouteTraffic.Markers.Any(c => c.IsLoco), "Other train loco and car produce individual markers without duplicate registry entries");

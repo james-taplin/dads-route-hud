@@ -26,6 +26,11 @@ namespace DvMod.HeadsUpDisplay
         private static readonly RouteDisplayBuffer<RailTrack> display = new RouteDisplayBuffer<RailTrack>();
         private static RouteSnapshot<RailTrack>? mergedSource, merged;
         private static long mergedSample;
+        private static readonly List<RouteEvent> mergeRows = new List<RouteEvent>();
+        private static readonly List<RouteEvent> signalRows = new List<RouteEvent>();
+        private static readonly HashSet<RailTrack> needed = new HashSet<RailTrack>();
+        private static readonly HashSet<string> activeIds = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly List<string> retiredIds = new List<string>();
         private static bool signalPublicationPending;
         private static double displayOffset;
         private static object? displayedSignalSource, displayedTrafficSource;
@@ -497,16 +502,26 @@ namespace DvMod.HeadsUpDisplay
             // capture's revision changes, and tearing down its binding would make the source
             // identities and availability that the publication hold compares against disappear at
             // the one moment the hold exists for, publishing a capture with no optional signals.
-            var needed = new HashSet<RailTrack>(retained.Intervals.Select(i => i.Track));
-            foreach (var track in watched.ToArray())
-                if (track == null || !needed.Contains(track))
-                {
-                    if (track != null) track.TrackPointsUpdated -= OnGeometryChanged;
-                    watched.Remove(track!);
-                }
-            // Drop mappings from older captures without removing any current observations.
-            var ids = new HashSet<string>(retained.Events.Where(e => e.Kind == RouteEventKind.Track).Select(e => e.Id));
-            foreach (var id in eventTracks.Keys.ToArray()) if (!ids.Contains(id)) eventTracks.Remove(id);
+            needed.Clear();
+            activeIds.Clear();
+            retiredIds.Clear();
+            foreach (var interval in retained.Intervals) needed.Add(interval.Track);
+            watched.RemoveWhere(StopWatching);
+            needed.Clear();
+            foreach (var item in retained.Events)
+                if (item.Kind == RouteEventKind.Track) activeIds.Add(item.Id);
+            foreach (var id in eventTracks.Keys)
+                if (!activeIds.Contains(id)) retiredIds.Add(id);
+            foreach (var id in retiredIds) eventTracks.Remove(id);
+            activeIds.Clear();
+            retiredIds.Clear();
+        }
+
+        private static bool StopWatching(RailTrack track)
+        {
+            if (track != null && needed.Contains(track)) return false;
+            if (track != null) track.TrackPointsUpdated -= OnGeometryChanged;
+            return true;
         }
 
         private static string DescribeTrack(RailTrack track)
@@ -602,37 +617,52 @@ namespace DvMod.HeadsUpDisplay
                 && merged.SignalCoverage == status) return merged;
 
             var freshness = OptionalSignalTelemetry.IsAvailable ? "Local occupancy/reservation observation; " + status : "";
-            var signals = new List<RouteEvent>(OptionalSignalTelemetry.UpcomingSignals.Count);
+            signalRows.Clear();
+            mergeRows.Clear();
             foreach (var signal in OptionalSignalTelemetry.UpcomingSignals)
             {
                 if (signal.span < 0 || signal.span > source.ReachedDistance
                     || (source.Termination == RouteWalkTermination.LoopClosed && signal.span == source.ReachedDistance)) continue;
-                signals.Add(new RouteEvent(signal.SourceId + "@" + signal.span.ToString("R", CultureInfo.InvariantCulture),
+                signalRows.Add(new RouteEvent(signal.SourceId + "@" + signal.span.ToString("R", CultureInfo.InvariantCulture),
                     signal.span, RouteEventKind.Signal, signal.Name, signal.Aspect, signal.ColorHex,
                     signal.Reservation, signal.Freshness, signal.FacingTravel));
             }
             // Merge into the already sorted capture. At equal distance and ID, native rows
             // precede optional rows, preserving the original stable ordering.
-            var orderedSignals = signals.Count == 0 ? Array.Empty<RouteEvent>()
-                : signals.OrderBy(e => e.Distance).ThenBy(e => e.Id, StringComparer.Ordinal).ToArray();
-            var events = new RouteEvent[source.Events.Count + orderedSignals.Length];
-            int output = 0, next = 0;
+            var prior = ReferenceEquals(source, mergedSource) ? merged?.Events : null;
+            var unchanged = prior != null && prior.Count == source.Events.Count + signalRows.Count;
+            // Signal IDs already include the projected distance and are unique per pass.
+            if (signalRows.Count > 1) signalRows.Sort(ComparePosition);
+            var next = 0;
             foreach (var item in source.Events)
             {
-                while (next < orderedSignals.Length)
+                while (next < signalRows.Count && ComparePosition(signalRows[next], item) < 0)
+                    AppendSignal(signalRows[next++], prior, ref unchanged);
+                var row = item;
+                if (item.Kind == RouteEventKind.Track)
                 {
-                    var signal = orderedSignals[next];
-                    if (signal.Distance > item.Distance || (signal.Distance == item.Distance
-                        && string.CompareOrdinal(signal.Id, item.Id) >= 0)) break;
-                    events[output++] = signal;
-                    next++;
+                    if (eventTracks.TryGetValue(item.Id, out var track) && track != null)
+                    {
+                        var fact = OptionalSignalTelemetry.GetTrackReservation(track);
+                        if (unchanged)
+                        {
+                            var old = prior![mergeRows.Count];
+                            if (old.Kind == item.Kind && old.Id == item.Id && old.Fact == fact && old.Freshness == freshness)
+                                row = old;
+                            else unchanged = false;
+                        }
+                        if (!unchanged) row = item.With(item.Distance, fact, freshness);
+                    }
+                    else unchanged = false; // A retired track must not keep an old reservation.
                 }
-                events[output++] = item.Kind == RouteEventKind.Track
-                    && eventTracks.TryGetValue(item.Id, out var track) && track != null
-                    ? item.With(item.Distance, OptionalSignalTelemetry.GetTrackReservation(track), freshness) : item;
+                mergeRows.Add(row);
             }
-            while (next < orderedSignals.Length) events[output++] = orderedSignals[next++];
-            var frozen = Array.AsReadOnly(events);
+            while (next < signalRows.Count) AppendSignal(signalRows[next++], prior, ref unchanged);
+            // Never expose a scratch list to a reader. Refresh the timestamp and diagnostics
+            // even when every live fact matches the previous immutable event sequence.
+            var frozen = unchanged ? prior! : Array.AsReadOnly(mergeRows.ToArray());
+            mergeRows.Clear();
+            signalRows.Clear();
             var diagnostics = OptionalSignalTelemetry.Diagnostics.Count == 0 ? source.Diagnostics
                 : Array.AsReadOnly(source.Diagnostics.Concat(OptionalSignalTelemetry.Diagnostics).ToArray());
             merged = new RouteSnapshot<RailTrack>(source, source.ReachedDistance, source.Intervals, frozen,
@@ -640,6 +670,24 @@ namespace DvMod.HeadsUpDisplay
             mergedSample = sample;
             mergedSource = source;
             return merged;
+        }
+
+        private static int ComparePosition(RouteEvent a, RouteEvent b)
+        {
+            var order = a.Distance.CompareTo(b.Distance);
+            return order != 0 ? order : string.CompareOrdinal(a.Id, b.Id);
+        }
+
+        private static void AppendSignal(RouteEvent item, IReadOnlyList<RouteEvent>? prior, ref bool unchanged)
+        {
+            if (unchanged)
+            {
+                var old = prior![mergeRows.Count];
+                unchanged = old.Kind == RouteEventKind.Signal && old.Id == item.Id && old.Distance == item.Distance
+                    && old.Label == item.Label && old.Aspect == item.Aspect && old.ColorHex == item.ColorHex
+                    && old.Fact == item.Fact && old.Freshness == item.Freshness && old.AppliesToTravel == item.AppliesToTravel;
+            }
+            mergeRows.Add(item);
         }
 
         private static bool CheckAllConnections(IReadOnlyList<RouteInterval<RailTrack>> intervals)

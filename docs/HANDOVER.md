@@ -1,5 +1,15 @@
 # Development status
 
+## 0.6.4 update allocation candidate
+
+Branch `codex/0.6.4-update-heap` starts at 032cbf6. James measured 34.6 KiB/frame estimated for Main.OnUpdate and 12.1 for Overlay.OnGUI on 0.6.3. GUI and scheduling are unchanged. Player.log showed high inclusive time in OptionalSignals. Timing alone cannot establish allocation ownership.
+
+DVSignals 1.1.3 exposes a live controller list and nullable SignalPlacementInfo struct. A cached getter reads current existence and placement without boxing each controller's struct. Unsupported shapes retain the reflection path. Pass storage is cleared after completion or cancellation. Pending reservations are separate from published ones. Traffic and signals use reusable interval indices. Unchanged merged events can share frozen storage while timestamps and diagnostics refresh.
+
+Warm .NET 8 fixture allocations per operation from 0.6.3 to 0.6.4 were 422,944 to 54,016 bytes for 2,048 controllers with 64 on route, 6,184 to 784 for 300 boards and one unchanged signal, and 11,056 to 240 for traffic alternating between one and 64 intervals. These figures exclude Unity and the cold getter compilation. Ten suites passed with 1,001 assertions. The 71 metadata checks used installed-equivalent inputs and the existing offline AI Traffic assembly because it is absent in the game.
+
+Awaiting James's matched in-game capture at 10 km. Check cold load, live aspects and occupancy, route changes, reversal, traffic and Main.OnUpdate allocations. The verified 0.6.3 ZIP remains the reinstall source.
+
 ## 0.6.3 heap optimisation candidate
 
 Branch `codex/0.6.3-heap` starts at 6c719d5 (0.6.2). Layout, collection distances, signal sampling cadence and settings are unchanged by design. Metrics and car rows reserve passive rectangles and paint visible cells. Unit and text caches follow live values, settings and provider registration. Event rows reuse storage and format visible distances on demand. The graph caches axis labels, board colours and elevation ranges per layout. Speed comparisons still use live telemetry.

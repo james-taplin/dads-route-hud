@@ -147,7 +147,8 @@ namespace DvMod.HeadsUpDisplay
             : PartialSample ? "Optional signals partial (1 diagnostics)" : "Test sample ready";
         public static IReadOnlyList<string> Diagnostics => PartialSample ? new[] { "Test unassociated controller" } : Array.Empty<string>();
         public static IReadOnlyList<SignalTrackEvent> UpcomingSignals { get; private set; } = Array.Empty<SignalTrackEvent>();
-        public static string GetTrackReservation(RailTrack track) => "";
+        public static string Reservation = "";
+        public static string GetTrackReservation(RailTrack track) => Reservation;
         public static void Reset()
         { SampleVersion++; ResetCount++; sampledRevision = -1; remaining = 0; sampledSource = null; UpcomingSignals = Array.Empty<SignalTrackEvent>(); }
         public static void Update(TrainCar? car, IReadOnlyList<RouteInterval<RailTrack>> intervals, long revision)

@@ -29,7 +29,7 @@ internal static class OptionalSignalsProgram
     }
     private static Signal Signal(string id) => new Signal { Id = id, Name = id };
     private static Controller Controller(RailTrack? track, string id, double span = 250, double direction = 1)
-        => new Controller { Id = id, PlacementInfo = new Placement { Track = track, Span = span, Direction = direction }, AllSignals = new[] { Signal(id) } };
+        => new Controller { Id = id, PlacementInfo = new Placement { Track = track, Span = span, Direction = (TrackDirection)direction }, AllSignals = new[] { Signal(id) } };
     private static void Prepare()
     {
         OptionalSignalTelemetry.Reset();
@@ -56,9 +56,44 @@ internal static class OptionalSignalsProgram
         SourceLifetimeAndCancellation();
         TrafficEnrichment();
         PlayerReservations();
+        MeasureRefresh();
+        Prepare();
+        var track = new RailTrack();
+        var fallback = new { Exists = true, PlacementInfo = new { Track = track, Span = 100d, Direction = 1 },
+            AllSignals = new[] { Signal("fallback") } };
+        Activate(new SignalManager { AllControllers = new[] { fallback } });
+        Complete(Route(track), 101);
+        Check(OptionalSignalTelemetry.UpcomingSignals.Single().Name == "fallback",
+            "Non-struct placements use the reflection fallback");
         OptionalSignalTelemetry.Reset();
         Check(SingletonBehaviour<SignalManager>.InstanceGetterCalls == 0, "Adapter never invokes auto-creating signal singleton getter");
         Console.WriteLine(checks + " actual optional-signal adapter checks passed (reflection/native boundary doubles; not game acceptance).");
+    }
+
+    private static void MeasureRefresh()
+    {
+        Prepare();
+        var tracks = Enumerable.Range(0, 64).Select(_ => new RailTrack()).ToArray();
+        var intervals = tracks.Select((track, i) => new RouteInterval<RailTrack>(track, true, 0, 150, i * 150, (i + 1) * 150)).ToArray();
+        var outside = new RailTrack();
+        var controllers = Enumerable.Range(0, 2048).Select(i => Controller(i < 64 ? tracks[i] : outside, "test" + i, 50)).ToList();
+        Activate(new SignalManager { AllControllers = controllers });
+        for (var i = 0; i < 4; i++) { time += 1; Complete(intervals, 100); }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 8; i++) { time += 1; Complete(intervals, 100); }
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - before) / 8;
+        Console.WriteLine($"Warm signal pass, 2048 controllers, 64 on route: {bytes} bytes per refresh");
+        Check(bytes < 100000, "Warm controller scans must avoid per-controller placement boxing and recreated collections");
+        var retained = OptionalSignalTelemetry.UpcomingSignals;
+        Check(retained.Count == 64 && OptionalSignalTelemetry.IsComplete, "Full pass includes all on-route controllers");
+        controllers[0].Exists = false;
+        controllers[64].PlacementInfo = new Placement { Track = tracks[0], Span = 80, Direction = 0 };
+        tracks[0].Occupied = true;
+        time += 1;
+        Complete(intervals, 100);
+        Check(retained[0].Name == "test0" && OptionalSignalTelemetry.UpcomingSignals[0].Name == "test64"
+            && !OptionalSignalTelemetry.UpcomingSignals[0].FacingTravel && OptionalSignalTelemetry.UpcomingSignals[0].span == 80
+            && OptionalSignalTelemetry.GetTrackReservation(tracks[0]) == "Occupied", "Live placement, existence and occupancy change without a route revision");
     }
 
     private static void AbsentSources()
@@ -226,14 +261,17 @@ internal static class OptionalSignalsProgram
         Check(ReferenceEquals(OptionalSignalTelemetry.ActiveSignalSource, replacement), "Same assembly manager replacement changes actual source identity");
         Check(OptionalSignalTelemetry.UpcomingSignals.Count == 1 && OptionalSignalTelemetry.UpcomingSignals[0].Name == "new manager",
             "Replacement source cannot publish old manager observations");
+        track.Occupied = true;
         var refreshSlow = new SlowControllers(Controller(track, "updated same source"));
         replacement.AllControllers = refreshSlow;
         time += 1; // Make the normal half-second sample interval due.
         Frame(route, 20);
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "", "Pending pass does not publish occupancy early");
         Check(OptionalSignalTelemetry.IsReading && OptionalSignalTelemetry.UpcomingSignals.Count == 1
             && OptionalSignalTelemetry.UpcomingSignals[0].Name == "new manager",
             "Same-source periodic continuation retains its last completed sample until publication");
         Complete(route, 20);
+        Check(OptionalSignalTelemetry.GetTrackReservation(track) == "Occupied", "New occupancy is visible on pass completion");
         Check(refreshSlow.Disposed && OptionalSignalTelemetry.UpcomingSignals.Count == 1
             && OptionalSignalTelemetry.UpcomingSignals[0].Name == "updated same source",
             "Same-source periodic replacement publishes and disposes completed enumeration atomically");

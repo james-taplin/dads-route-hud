@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -31,6 +32,7 @@ namespace DvMod.HeadsUpDisplay
         private static long snapshotRevision = long.MinValue;
         private static float nextRead;
         private static IEnumerator<int>? work;
+        private static readonly ReadPass scratch = new ReadPass();
         private static ReadPass? pass;
         private static bool reportedFailure;
         private static readonly HashSet<string> loggedProblems = new HashSet<string>();
@@ -109,7 +111,7 @@ namespace DvMod.HeadsUpDisplay
             if (work == null)
             {
                 if (Time.realtimeSinceStartup < nextRead) return;
-                pass = new ReadPass();
+                pass = scratch;
                 work = Collect(intervals, pass).GetEnumerator();
                 Status = managerType == null ? "DVSignals not active; optional facts unavailable"
                     : SampledAt > 0 ? "Refreshing optional signals; previous sample retained"
@@ -146,15 +148,22 @@ namespace DvMod.HeadsUpDisplay
             }
         }
 
-        private static void Cancel() { work?.Dispose(); work = null; pass = null; }
+        private static void Cancel()
+        {
+            work?.Dispose();
+            work = null;
+            pass?.Clear();
+            pass = null;
+        }
         private static void Publish(ReadPass result)
         {
             result.Signals.Sort((a, b) => a.span.CompareTo(b.span));
             SampleVersion++;
             readings = result.Signals.ToArray();
-            // ReadPass is retired immediately after publication; hand over its dictionary
-            // rather than duplicate every reservation on each half-second refresh.
+            // Only the retired dictionary can be cleared. Readers see the last complete pass.
+            var retired = reservations;
             reservations = result.Reservations;
+            result.Reservations = retired;
             diagnostics = result.Problems.ToArray();
             if (Main.settings.enableLogging)
                 foreach (var problem in diagnostics)
@@ -169,13 +178,11 @@ namespace DvMod.HeadsUpDisplay
         private static IEnumerable<int> Collect(IReadOnlyList<RouteInterval<RailTrack>> intervals, ReadPass result)
         {
             if (managerType == null && graphHolder == null) yield break;
-            var byTrack = new Dictionary<RailTrack, List<RouteInterval<RailTrack>>>();
+            var byTrack = result.ByTrack;
             foreach (var interval in intervals)
             {
                 if (interval.Track == null) continue;
-                if (!byTrack.TryGetValue(interval.Track, out var entries))
-                    byTrack[interval.Track] = entries = new List<RouteInterval<RailTrack>>();
-                entries.Add(interval);
+                byTrack.Add(interval);
                 if (!result.Reservations.ContainsKey(interval.Track))
                     result.Reservations[interval.Track] = ReadTrackReservation(interval.Track, result);
                 yield return 0;
@@ -189,14 +196,31 @@ namespace DvMod.HeadsUpDisplay
             { result.Problems.Add("DVSignals singleton instance type is incompatible"); yield break; }
             var controllers = Read(manager, "AllControllers") as IEnumerable;
             if (controllers == null) { result.Problems.Add("DVSignals controller catalogue unavailable"); yield break; }
-            var seen = new HashSet<object>(ReferenceComparer.Instance);
+            var seen = result.Controllers;
             foreach (var controller in controllers)
             {
                 yield return 0;
                 if (controller == null || !seen.Add(controller)) continue;
-                if (Read(controller, "Exists") is bool exists && !exists) continue;
-                var placement = Read(controller, "PlacementInfo");
-                var track = Read(placement, "Track") as RailTrack;
+                var controllerType = controller.GetType();
+                if (!placementReaders.TryGetValue(controllerType, out var read))
+                    placementReaders[controllerType] = read = BindPlacement(controllerType);
+                object? placement = null;
+                RailTrack? track;
+                double nativeSpan = 0, direction = 0;
+                if (read != null)
+                {
+                    var live = read(controller);
+                    if (!live.Exists) continue;
+                    track = live.Track;
+                    nativeSpan = live.Span;
+                    direction = live.Direction;
+                }
+                else
+                {
+                    if (Read(controller, "Exists") is bool exists && !exists) continue;
+                    placement = Read(controller, "PlacementInfo");
+                    track = Read(placement, "Track") as RailTrack;
+                }
                 if (track == null)
                 {
                     result.UnassociatedControllers++;
@@ -205,16 +229,19 @@ namespace DvMod.HeadsUpDisplay
                     result.UnassociatedKinds[type] = count + 1;
                     continue;
                 }
-                if (!byTrack.TryGetValue(track, out var candidates)) continue;
-                if (!TryDouble(Read(placement, "Span"), out var nativeSpan)
-                    || !TryDouble(Read(placement, "Direction"), out var direction) || (direction != 0 && direction != 1))
+                var first = byTrack.First(track);
+                if (first < 0) continue;
+                if ((read == null && (!TryDouble(Read(placement, "Span"), out nativeSpan)
+                    || !TryDouble(Read(placement, "Direction"), out direction)))
+                    || double.IsNaN(nativeSpan) || double.IsInfinity(nativeSpan) || (direction != 0 && direction != 1))
                 {
                     result.Problems.Add("Invalid placement: " + SourceId(controller, "controller"));
                     continue;
                 }
                 var heads = Read(controller, "AllSignals") as IEnumerable;
                 if (heads == null) { result.Problems.Add("Signal heads unavailable: " + SourceId(controller, "controller")); continue; }
-                var headSeen = new HashSet<object>(ReferenceComparer.Instance);
+                var headSeen = result.Heads;
+                headSeen.Clear();
                 foreach (var firstHead in heads)
                 {
                     object? signal = firstHead;
@@ -223,14 +250,14 @@ namespace DvMod.HeadsUpDisplay
                     while (signal != null && headSeen.Add(signal))
                     {
                         yield return 0;
-                        foreach (var interval in candidates)
+                        for (var i = first; i >= 0; i = byTrack.Next(i))
                         {
+                            var interval = byTrack[i];
                             if (!interval.TryProject(nativeSpan, out var distance)) continue;
                             // Keep opposing signals too; facing is metadata, not a collection filter.
                             var facingTravel = interval.Forward ? direction == 1 : direction == 0;
                             var id = SourceId(signal, "signal");
-                            var key = id + "@" + distance.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-                            if (!result.SeenPlacements.Add(key)) continue;
+                            if (!result.SeenPlacements.Add((id, distance))) continue;
                             foreach (var step in ReadSignal(controller, signal, distance, id, facingTravel, result)) yield return step;
                         }
                         signal = Read(signal, "DistantSignal");
@@ -268,7 +295,8 @@ namespace DvMod.HeadsUpDisplay
             var color = nativeColor ?? Enrich(aiAspectColor, signal)
                 ?? (firstLamp.HasValue ? "#" + ColorUtility.ToHtmlStringRGB(firstLamp.Value) : aspect == null ? "#AAAAAA" : "#FFFFFF");
             var occupied = false;
-            var owners = new List<string>();
+            var owners = result.Owners;
+            owners.Clear();
             var blockTracks = Read(Read(signal, "Block"), "AllTracks") as IEnumerable;
             if (blockTracks != null)
                 foreach (var item in blockTracks)
@@ -284,12 +312,13 @@ namespace DvMod.HeadsUpDisplay
                     yield return 0;
                 }
             var state = ReservationText(occupied, owners);
-            var freshness = "Aspect observed; update age unverified";
+            const string suffix = "; controller anchor; occupancy/reservations sampled locally";
+            var freshness = "Aspect observed; update age unverified" + suffix;
             if (TryDouble(Invoke(controller, "GetCameraDistanceSqr"), out var cameraSqr) && cameraSqr >= 2250000)
-                freshness = "Distant aspect may be stale; update age unverified";
+                freshness = "Distant aspect may be stale; update age unverified" + suffix;
             if (Read(signal, "IsShunting") is bool shunting && shunting) label += " (shunting)";
             result.Signals.Add(new SignalTrackEvent(distance, name, color, label, state, sourceId,
-                freshness + "; controller anchor; occupancy/reservations sampled locally", facingTravel));
+                freshness, facingTravel));
         }
 
         private static string ReadTrackReservation(RailTrack track, ReadPass result)
@@ -533,11 +562,81 @@ namespace DvMod.HeadsUpDisplay
             if (!named.TryGetValue(name, out var member)) named[name] = member = type.GetMethod(name, BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
             return (member as MethodInfo)?.Invoke(target, null);
         }
+        // DVSignals 1.1.3 exposes PlacementInfo as a nullable struct. Reading it
+        // via PropertyInfo boxes a copy for every controller, even off-route ones.
+        // Bind the public getters once per type, never cache live controller state.
+        private readonly struct LivePlacement
+        {
+            public readonly bool Exists;
+            public readonly RailTrack? Track;
+            public readonly double Span, Direction;
+            public LivePlacement(RailTrack? track, double span, double direction)
+            { Exists = true; Track = track; Span = span; Direction = direction; }
+        }
+        private static readonly Dictionary<Type, Func<object, LivePlacement>?> placementReaders =
+            new Dictionary<Type, Func<object, LivePlacement>?>();
+
+        private static Func<object, LivePlacement>? BindPlacement(Type type)
+        {
+            try
+            {
+                var input = Expression.Parameter(typeof(object));
+                var controller = Expression.Convert(input, type);
+                var exists = Expression.Property(controller, "Exists");
+                var placement = Expression.Property(controller, "PlacementInfo");
+                if (Nullable.GetUnderlyingType(placement.Type) == null || exists.Type != typeof(bool)) return null;
+                // Native subclasses share both getters. Compile their base reader once.
+                var declaring = placement.Member.DeclaringType;
+                if (declaring != null && declaring != type && declaring == exists.Member.DeclaringType)
+                {
+                    if (!placementReaders.TryGetValue(declaring, out var shared))
+                        placementReaders[declaring] = shared = BindPlacement(declaring);
+                    return shared;
+                }
+                var local = Expression.Variable(placement.Type);
+                var value = Expression.Property(local, "Value");
+                var track = Expression.Field(value, "Track");
+                var span = Expression.Field(value, "Span");
+                var direction = Expression.Field(value, "Direction");
+                if (track.Type != typeof(RailTrack) || span.Type != typeof(double)
+                    || !(direction.Type.IsEnum || direction.Type == typeof(double))) return null;
+                var constructor = typeof(LivePlacement).GetConstructor(new[] { typeof(RailTrack), typeof(double), typeof(double) })!;
+                var present = Expression.New(constructor, track, span, direction.Type.IsEnum
+                    ? Expression.Convert(Expression.Convert(direction, Enum.GetUnderlyingType(direction.Type)), typeof(double))
+                    : (Expression)direction);
+                var missing = Expression.New(constructor, Expression.Constant(null, typeof(RailTrack)),
+                    Expression.Constant(0d), Expression.Constant(0d));
+                var body = Expression.Condition(exists,
+                    Expression.Block(new[] { local }, Expression.Assign(local, placement),
+                        Expression.Condition(Expression.Property(local, "HasValue"), present, missing)),
+                    Expression.Default(typeof(LivePlacement)));
+                return Expression.Lambda<Func<object, LivePlacement>>(body, input).Compile();
+            }
+            catch (Exception) { return null; } // Other API shapes or runtimes keep the reflection reader.
+        }
+
         private sealed class ReadPass
         {
             public readonly List<SignalTrackEvent> Signals = new List<SignalTrackEvent>();
-            public readonly Dictionary<RailTrack, string> Reservations = new Dictionary<RailTrack, string>();
-            public readonly HashSet<string> SeenPlacements = new HashSet<string>(StringComparer.Ordinal);
+            public Dictionary<RailTrack, string> Reservations = new Dictionary<RailTrack, string>();
+            public readonly HashSet<(string, double)> SeenPlacements = new HashSet<(string, double)>();
+            public readonly RouteIntervalIndex<RailTrack> ByTrack = new RouteIntervalIndex<RailTrack>();
+            public readonly HashSet<object> Controllers = new HashSet<object>(ReferenceComparer.Instance);
+            public readonly HashSet<object> Heads = new HashSet<object>(ReferenceComparer.Instance);
+            public readonly List<string> Owners = new List<string>();
+            public void Clear()
+            {
+                ByTrack.Clear();
+                Controllers.Clear();
+                Heads.Clear();
+                Owners.Clear();
+                Reservations.Clear();
+                SeenPlacements.Clear();
+                Signals.Clear();
+                Problems.Clear();
+                UnassociatedKinds.Clear();
+                Steps = UnassociatedControllers = 0;
+            }
             public readonly List<string> Problems = new List<string>();
             public int Steps;
             public int UnassociatedControllers;

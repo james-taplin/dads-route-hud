@@ -85,11 +85,14 @@ namespace Signals.Game
         public SignalManager() => Constructions++;
         public IEnumerable AllControllers { get; set; } = Array.Empty<object>();
     }
-    public sealed class Placement
+    public enum TrackDirection { In, Out }
+    public struct Placement
     {
-        public RailTrack? Track { get; set; }
-        public double Span { get; set; }
-        public double Direction { get; set; } = 1;
+        public RailTrack? Track;
+        public int PointIndex;
+        public double Span;
+        public TrackDirection Direction;
+        public bool OppositeSide;
     }
     public class Controller
     {

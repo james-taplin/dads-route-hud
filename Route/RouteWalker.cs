@@ -3,6 +3,38 @@ using System.Collections.Generic;
 
 namespace DvMod.HeadsUpDisplay
 {
+    // Rebuild from each current route without allocating a list per track. A track
+    // may be visited more than once, including in the opposite direction.
+    internal sealed class RouteIntervalIndex<TTrack> where TTrack : notnull
+    {
+        private readonly Dictionary<TTrack, int> first = new Dictionary<TTrack, int>();
+        private readonly List<(RouteInterval<TTrack> interval, int next)> entries =
+            new List<(RouteInterval<TTrack>, int)>();
+        private readonly Dictionary<TTrack, int> last = new Dictionary<TTrack, int>();
+
+        public void Clear()
+        {
+            first.Clear();
+            last.Clear();
+            entries.Clear();
+        }
+
+        public void Add(RouteInterval<TTrack> interval)
+        {
+            var track = interval.Track;
+            var index = entries.Count;
+            if (last.TryGetValue(track, out var tail))
+                entries[tail] = (entries[tail].interval, index);
+            else first.Add(track, index);
+            last[track] = index;
+            entries.Add((interval, -1));
+        }
+
+        public int First(TTrack track) => first.TryGetValue(track, out var index) ? index : -1;
+        public int Next(int index) => entries[index].next;
+        public RouteInterval<TTrack> this[int index] => entries[index].interval;
+    }
+
     /// <summary>Identity must distinguish actual tracks, including unnamed parallel rails.</summary>
     public interface IRouteGraph<TTrack> where TTrack : notnull
     {

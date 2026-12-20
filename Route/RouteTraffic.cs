@@ -24,29 +24,33 @@ namespace DvMod.HeadsUpDisplay
     /// <summary>Exact native track identity, with no world-position nearest-track search.</summary>
     public sealed class RouteTrafficProjector<TTrack> where TTrack : notnull
     {
-        private readonly Dictionary<TTrack, List<RouteInterval<TTrack>>> byTrack = new Dictionary<TTrack, List<RouteInterval<TTrack>>>();
-        private readonly double reached;
+        private readonly RouteIntervalIndex<TTrack> byTrack = new RouteIntervalIndex<TTrack>();
+        private double reached;
         public RouteTrafficProjector(IReadOnlyList<RouteInterval<TTrack>> intervals, double reached)
         {
-            this.reached = reached;
-            foreach (var interval in intervals)
-            {
-                if (!byTrack.TryGetValue(interval.Track, out var entries)) byTrack[interval.Track] = entries = new List<RouteInterval<TTrack>>();
-                entries.Add(interval);
-            }
+            Reset(intervals, reached);
         }
+
+        internal void Reset(IReadOnlyList<RouteInterval<TTrack>> intervals, double reached)
+        {
+            this.reached = reached;
+            byTrack.Clear();
+            for (var i = 0; i < intervals.Count; i++) byTrack.Add(intervals[i]);
+        }
+
+        internal bool Contains(TTrack track) => byTrack.First(track) >= 0;
 
         public bool TryProject(string id, bool isLoco, IReadOnlyList<RouteTrafficPoint<TTrack>> points, double length, out RouteTrafficMarker marker)
         {
             marker = default;
             var first = double.PositiveInfinity;
             var last = double.NegativeInfinity;
-            foreach (var point in points)
+            for (var i = 0; i < points.Count; i++)
             {
-                if (!byTrack.TryGetValue(point.Track, out var intervals)) continue;
+                var point = points[i];
                 var nearest = double.PositiveInfinity;
-                foreach (var interval in intervals)
-                    if (interval.TryProject(point.Span, out var distance)) nearest = Math.Min(nearest, distance);
+                for (var j = byTrack.First(point.Track); j >= 0; j = byTrack.Next(j))
+                    if (byTrack[j].TryProject(point.Span, out var distance)) nearest = Math.Min(nearest, distance);
                 if (double.IsInfinity(nearest)) continue;
                 first = Math.Min(first, nearest); last = Math.Max(last, nearest);
             }

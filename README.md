@@ -53,6 +53,10 @@ The walker has no old 100-track, 64-signal or presentation-row completion cap. W
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
 
+## 0.6.4 — route updates
+
+Signal checks, traffic positions and route updates reuse more memory. The HUD checks the same tracks and signals at the same intervals. The display and settings are unchanged.
+
 ## 0.6.3 — memory use
 
 The HUD reuses metric and list layouts, draws visible rows and updates distances from the saved route. It keeps the existing range, settings and optional Route Manager guidance. In-game performance testing is pending.

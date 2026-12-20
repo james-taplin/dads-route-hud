@@ -18,7 +18,9 @@ namespace DvMod.HeadsUpDisplay
         }
         private static readonly Stopwatch timer = new Stopwatch();
         private static readonly List<Observation> pending = new List<Observation>();
-        private static readonly HashSet<RailTrack> routeTracks = new HashSet<RailTrack>();
+        private static readonly RouteTrafficProjector<RailTrack> projector =
+            new RouteTrafficProjector<RailTrack>(Array.Empty<RouteInterval<RailTrack>>(), 0);
+        private static readonly HashSet<TrainCar> seen = new HashSet<TrainCar>();
         private static RouteSnapshot<RailTrack>? membership;
         private static IReadOnlyList<Observation> observations = Array.Empty<Observation>();
         private static List<TrainCar>? registry;
@@ -38,7 +40,9 @@ namespace DvMod.HeadsUpDisplay
         {
             registry = null; player = null; train = null; reading = false; cursor = passCount = 0; nextRead = nextOwnRead = 0;
             pending.Clear(); observations = Array.Empty<Observation>(); projected = null;
-            routeTracks.Clear(); membership = null;
+            membership = null;
+            projector.Reset(Array.Empty<RouteInterval<RailTrack>>(), 0);
+            seen.Clear();
             Markers = Array.Empty<RouteTrafficMarker>(); SpeedKph = null; Status = "Traffic: not sampled";
             OwnCars = Array.Empty<RouteTrafficMarker>(); unreadable = 0;
         }
@@ -64,8 +68,7 @@ namespace DvMod.HeadsUpDisplay
                 }
                 if (!ReferenceEquals(membership, route))
                 {
-                    routeTracks.Clear();
-                    foreach (var interval in route.Intervals) routeTracks.Add(interval.Track);
+                    projector.Reset(route.Intervals, route.ReachedDistance);
                     membership = route;
                 }
                 // The installed CarSpawner has no AllowAutoCreate method. With the loaded-world
@@ -101,15 +104,15 @@ namespace DvMod.HeadsUpDisplay
                     }
                 }
                 if (ReferenceEquals(projected, route)) return;
-                var projector = new RouteTrafficProjector<RailTrack>(route.Intervals, route.ReachedDistance);
                 var markers = new List<RouteTrafficMarker>();
-                var seen = new HashSet<TrainCar>();
+                seen.Clear();
                 foreach (var item in observations)
                 {
                     if (item.Car != null && item.Car != player && (train == null || item.Car.trainset != train)
                         && !item.Car.derailed && item.Car.gameObject.activeInHierarchy && seen.Add(item.Car)
                         && projector.TryProject(item.Id, item.IsLoco, item.Points, item.Length, out var marker)) markers.Add(marker);
                 }
+                seen.Clear();
                 Markers = markers.AsReadOnly(); projected = route;
             }
             catch (Exception)
@@ -132,7 +135,7 @@ namespace DvMod.HeadsUpDisplay
             var bogies = car.Bogies;
             var onRoute = false;
             foreach (var bogie in bogies)
-                if (bogie != null && bogie.track != null && routeTracks.Contains(bogie.track)) { onRoute = true; break; }
+                if (bogie != null && bogie.track != null && projector.Contains(bogie.track)) { onRoute = true; break; }
             if (!onRoute) return null;
             var points = new List<RouteTrafficPoint<RailTrack>>(bogies.Length);
             foreach (var bogie in bogies)
