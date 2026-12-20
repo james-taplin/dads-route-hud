@@ -47,6 +47,12 @@ internal static class CarListProgram
         CarList.Update(selected);
         var beforeDraw = TestNative.Reads;
         CarList.PrepareLayout(DvMod.HeadsUpDisplay.Main.settings.trainInfoSettings);
+        Event.current.type = EventType.Layout;
+        Check(Draw().Length == 0, "Layout reserves the table without painting cells");
+        Event.current.type = EventType.Repaint;
+        GUILayout.Labels.Clear();
+        CarList.DrawCarList(500, 600);
+        Check(GUILayout.Labels.Count == 0, "Offscreen bands do not paint");
         var rows = Draw();
         Check(TestNative.Reads == beforeDraw, "PrepareLayout and Draw must not read native data");
         Check(rows.Contains("1–2") && Cell(rows, "ID") == "A", "Same-job/destination cars stay grouped");

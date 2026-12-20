@@ -286,6 +286,10 @@ internal static class RouteCoreProgram
         }
         Check(seen.Count == heights.Length && seen.Min() == 0 && seen.Max() == heights.Length - 1,
             "Scrolling through the entire large list exposes every event exactly by source index");
+        layout.Reset(new[] { 12f, 30f });
+        Check(layout.Height == 42 && layout.VisibleRows(15, 60) == (1, 1), "Reused offsets exclude old rows");
+        layout.Reset(Array.Empty<float>());
+        Check(layout.Height == 0 && layout.VisibleRows(0, 100).count == 0, "Cleared list has no stale scroll extent");
     }
 
     /// <summary>Readable names come from the game's own identifier parts, never a hardcoded yard list.</summary>
@@ -911,6 +915,14 @@ internal static class RouteCoreProgram
             walk.Termination, walk.Intervals, events, Array.Empty<RouteProfilePoint>(), false,
             "Synthetic coverage", "Synthetic coverage")));
         var shifted = RouteSnapshotView.Shift(snapshot, 1);
+        var beforeShift = GC.GetAllocatedBytesForCurrentThread();
+        var measured = RouteSnapshotView.Shift(snapshot, 1);
+        double checksum = 0;
+        for (var i = 0; i < measured.Events.Count; i++) checksum += measured.Events[i].Distance;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - beforeShift;
+        Console.WriteLine($"Shift plus indexed scan of 50,000 events: {allocated} allocated bytes.");
+        Check(allocated < 4096, "Moving the origin must not allocate per remaining event or interval");
+        Check(checksum == 49999d * 50000 / 2, "Complete shifted distance scan");
         var shiftMs = WarmMedian(() => GC.KeepAlive(RouteSnapshotView.Shift(snapshot, 1)));
         Check(walk.Intervals.Count == 1000 && walk.ReachedDistance == 50000 && snapshot.Events.Count == 50001,
             "Synthetic timing workload covers 50 km across 1,000 tracks with 50,001 observations");

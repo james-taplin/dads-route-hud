@@ -18,7 +18,7 @@ namespace DvMod.HeadsUpDisplay
             if (offset == 0) return snapshot;
 
             var firstEvent = FirstEventAtOrAfter(snapshot.Events, offset);
-            var events = new List<RouteEvent>(snapshot.Events.Count - firstEvent + 1);
+            RouteEvent? origin = null;
             // Keep the track under the train at the origin, as a fresh capture has it, so the map
             // still knows which track the first length is on. The list never shows a track at 0.
             if (offset < snapshot.ReachedDistance && (firstEvent >= snapshot.Events.Count
@@ -26,41 +26,29 @@ namespace DvMod.HeadsUpDisplay
                 for (var index = firstEvent - 1; index >= 0; index--)
                     if (snapshot.Events[index].Kind == RouteEventKind.Track)
                     {
-                        events.Add(snapshot.Events[index].At(0));
+                        origin = snapshot.Events[index].At(0);
                         break;
                     }
-            for (var index = firstEvent; index < snapshot.Events.Count; index++)
-            {
-                var item = snapshot.Events[index];
-                events.Add(item.At(item.Distance - offset));
-            }
+            var events = new Window<RouteEvent>(snapshot.Events, firstEvent, offset, ShiftEvent, origin);
+            var firstInterval = 0;
+            while (firstInterval < snapshot.Intervals.Count && snapshot.Intervals[firstInterval].EndDistance <= offset)
+                firstInterval++;
+            var intervals = new Window<RouteInterval<TTrack>>(snapshot.Intervals, firstInterval, offset, ShiftInterval);
 
-            var intervals = new List<RouteInterval<TTrack>>();
-            foreach (var interval in snapshot.Intervals)
+            var points = snapshot.Profile;
+            var firstPoint = 0;
+            while (firstPoint < points.Count && points[firstPoint].Distance < offset) firstPoint++;
+            RouteProfilePoint? start = null;
+            if (firstPoint > 0 && firstPoint < points.Count && points[firstPoint].Distance > offset)
             {
-                if (interval.EndDistance <= offset) continue;
-                var clippedStart = Math.Max(interval.StartDistance, offset);
-                var progress = clippedStart - interval.StartDistance;
-                var nativeStart = interval.StartSpan + (interval.Forward ? progress : -progress);
-                intervals.Add(new RouteInterval<TTrack>(interval.Track, interval.Forward, nativeStart,
-                    interval.EndSpan, clippedStart - offset, interval.EndDistance - offset));
+                var previous = points[firstPoint - 1];
+                var point = points[firstPoint];
+                var fraction = (offset - previous.Distance) / (point.Distance - previous.Distance);
+                start = new RouteProfilePoint(0,
+                    previous.Elevation + fraction * (point.Elevation - previous.Elevation),
+                    previous.GradePercent + fraction * (point.GradePercent - previous.GradePercent));
             }
-
-            var profile = new List<RouteProfilePoint>();
-            for (var i = 0; i < snapshot.Profile.Count; i++)
-            {
-                var point = snapshot.Profile[i];
-                if (point.Distance < offset) continue;
-                if (profile.Count == 0 && point.Distance > offset && i > 0)
-                {
-                    var previous = snapshot.Profile[i - 1];
-                    var fraction = (offset - previous.Distance) / (point.Distance - previous.Distance);
-                    profile.Add(new RouteProfilePoint(0,
-                        previous.Elevation + fraction * (point.Elevation - previous.Elevation),
-                        previous.GradePercent + fraction * (point.GradePercent - previous.GradePercent)));
-                }
-                profile.Add(new RouteProfilePoint(point.Distance - offset, point.Elevation, point.GradePercent));
-            }
+            var profile = new Window<RouteProfilePoint>(points, firstPoint, offset, ShiftPoint, start);
 
             var tailPending = snapshot.Termination == RouteWalkTermination.HorizonReached
                 || snapshot.Termination == RouteWalkTermination.LoopClosed;
@@ -68,10 +56,59 @@ namespace DvMod.HeadsUpDisplay
             var eventCoverage = snapshot.EventCoverage;
             if (tailPending && eventCoverage.IndexOf(pendingMessage, StringComparison.OrdinalIgnoreCase) < 0)
                 eventCoverage = eventCoverage.Length == 0 ? pendingMessage : eventCoverage + "; " + pendingMessage;
-            return new RouteSnapshot<TTrack>(snapshot.Revision, snapshot.RequestedDistance,
-                Math.Max(0, snapshot.ReachedDistance - offset), snapshot.Termination, intervals,
+            return new RouteSnapshot<TTrack>(snapshot, Math.Max(0, snapshot.ReachedDistance - offset), intervals,
                 events, profile, snapshot.IsCollecting || tailPending, eventCoverage,
-                snapshot.SignalCoverage, snapshot.Diagnostics, snapshot.UpdatedAtUtc, alreadySorted: true);
+                snapshot.SignalCoverage, snapshot.Diagnostics, snapshot.UpdatedAtUtc);
+        }
+
+        private static RouteEvent ShiftEvent(RouteEvent item, double offset) => item.At(item.Distance - offset);
+        private static RouteProfilePoint ShiftPoint(RouteProfilePoint point, double offset) =>
+            new RouteProfilePoint(point.Distance - offset, point.Elevation, point.GradePercent);
+
+        private static RouteInterval<T> ShiftInterval<T>(RouteInterval<T> interval, double offset) where T : notnull
+        {
+            var clipped = Math.Max(interval.StartDistance, offset);
+            var progress = clipped - interval.StartDistance;
+            var nativeStart = interval.StartSpan + (interval.Forward ? progress : -progress);
+            return new RouteInterval<T>(interval.Track, interval.Forward, nativeStart,
+                interval.EndSpan, clipped - offset, interval.EndDistance - offset);
+        }
+
+        // Keep the original immutable collection alive, never a mutable scratch buffer.
+        private sealed class Window<T> : IReadOnlyList<T> where T : struct
+        {
+            private readonly IReadOnlyList<T> source;
+            private readonly int first;
+            private readonly double offset;
+            private readonly Func<T, double, T> project;
+            private readonly T? origin;
+            public Window(IReadOnlyList<T> source, int first, double offset, Func<T, double, T> project, T? origin = null)
+            {
+                this.source = source;
+                this.first = first;
+                this.offset = offset;
+                this.project = project;
+                this.origin = origin;
+            }
+            public int Count => source.Count - first + (origin.HasValue ? 1 : 0);
+            public T this[int index]
+            {
+                get
+                {
+                    if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
+                    if (origin.HasValue)
+                    {
+                        if (index == 0) return origin.Value;
+                        index--;
+                    }
+                    return project(source[first + index], offset);
+                }
+            }
+            public IEnumerator<T> GetEnumerator()
+            {
+                for (var i = 0; i < Count; i++) yield return this[i];
+            }
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         private static int FirstEventAtOrAfter(IReadOnlyList<RouteEvent> events, double distance)

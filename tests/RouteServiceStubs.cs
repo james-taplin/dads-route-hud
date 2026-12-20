@@ -135,6 +135,7 @@ namespace DvMod.HeadsUpDisplay
         private static int remaining;
         private static object? sampledSource;
         public static int ResetCount;
+        public static long SampleVersion;
         public static int PassFrames = 3;
         public static bool PartialSample = true;
         public static object? ActiveSignalSource { get; set; } = new object();
@@ -148,13 +149,13 @@ namespace DvMod.HeadsUpDisplay
         public static IReadOnlyList<SignalTrackEvent> UpcomingSignals { get; private set; } = Array.Empty<SignalTrackEvent>();
         public static string GetTrackReservation(RailTrack track) => "";
         public static void Reset()
-        { ResetCount++; sampledRevision = -1; remaining = 0; sampledSource = null; UpcomingSignals = Array.Empty<SignalTrackEvent>(); }
+        { SampleVersion++; ResetCount++; sampledRevision = -1; remaining = 0; sampledSource = null; UpcomingSignals = Array.Empty<SignalTrackEvent>(); }
         public static void Update(TrainCar? car, IReadOnlyList<RouteInterval<RailTrack>> intervals, long revision)
         {
             if (!IsAvailable) { Reset(); return; }
             if (sampledRevision != revision || !ReferenceEquals(sampledSource, ActiveSignalSource))
-            { sampledRevision = revision; sampledSource = ActiveSignalSource; remaining = PassFrames; UpcomingSignals = Array.Empty<SignalTrackEvent>(); }
-            if (remaining > 0 && --remaining == 0) UpcomingSignals = new[] { new SignalTrackEvent() };
+            { SampleVersion++; sampledRevision = revision; sampledSource = ActiveSignalSource; remaining = PassFrames; UpcomingSignals = Array.Empty<SignalTrackEvent>(); }
+            if (remaining > 0 && --remaining == 0) { SampleVersion++; UpcomingSignals = new[] { new SignalTrackEvent() }; }
         }
     }
 }

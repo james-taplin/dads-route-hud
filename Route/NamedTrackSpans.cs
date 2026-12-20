@@ -24,10 +24,10 @@ namespace DvMod.HeadsUpDisplay
             foreach (var item in events)
             {
                 if (item.Kind != RouteEventKind.Track) continue;
-                if (open != null) Add(open.Distance, item.Distance);
-                open = item.NamedTrack ? item : null;
+                if (open != null) Add(open.Value.Distance, item.Distance);
+                open = item.NamedTrack ? item : (RouteEvent?)null;
             }
-            if (open != null) Add(open.Distance, reachedDistance);
+            if (open != null) Add(open.Value.Distance, reachedDistance);
         }
 
         private void Add(double start, double end)

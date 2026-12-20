@@ -7,36 +7,39 @@ namespace DvMod.HeadsUpDisplay
     public enum RouteEventKind { Track, Junction, Speed, Grade, Signal, OtherSign }
 
     /// <summary>A retained source observation. Display grouping never removes its identity.</summary>
-    public sealed class RouteEvent
+    public readonly struct RouteEvent
     {
-        public string Id { get; }
+        // A moving view changes only the distance. All descriptive data stays immutable.
+        private readonly Details details;
         public double Distance { get; }
-        public RouteEventKind Kind { get; }
-        public string Label { get; }
-        public string Aspect { get; }
-        public string ColorHex { get; }
-        public string Fact { get; }
-        public string Freshness { get; }
-        public bool AppliesToTravel { get; }
+        public string Id => details.Id;
+        public RouteEventKind Kind => details.Kind;
+        public string Label => details.Label;
+        public string Aspect => details.Aspect;
+        public string ColorHex => details.ColorHex;
+        public string Fact => details.Fact;
+        public string Freshness => details.Freshness;
+        public bool AppliesToTravel => details.AppliesToTravel;
         /// <summary>The game's own short identifier, kept so a row still matches job overviews.</summary>
-        public string Code { get; }
+        public string Code => details.Code;
         /// <summary>A short fixed marker drawn ahead of the description, such as a switch's side.</summary>
-        public string Marker { get; }
-        public double? SpeedLimitKph { get; }
-        public double? AlternateSpeedLimitKph { get; }
+        public string Marker => details.Marker;
+        public double? SpeedLimitKph => details.SpeedLimitKph;
+        public double? AlternateSpeedLimitKph => details.AlternateSpeedLimitKph;
         /// <summary>
         /// A switch speed board's limit for a branch the switch is not set to. The game places
         /// both branch limits on one approach board, tagged by arrow with the branch index.
         /// Kept for the inspector; the list and map hide it unless asked to show it.
         /// </summary>
-        public bool OtherBranch { get; }
+        public bool OtherBranch => details.OtherBranch;
         /// <summary>
         /// A trailing switch already set for the track the route is on: nothing to act on, so the
         /// list and map hide it unless asked. A trailing switch set against you is never flagged.
         /// </summary>
-        public bool TrailingSetForRoute { get; }
+        public bool TrailingSetForRoute => details.TrailingSetForRoute;
         /// <summary>A track the game identifies with a station yard and sign code, such as GF · C3LP.</summary>
-        public bool NamedTrack { get; }
+        public bool NamedTrack => details.NamedTrack;
+
 
         public RouteEvent(string id, double distance, RouteEventKind kind, string label,
             string aspect = "", string colorHex = "", string fact = "", string freshness = "",
@@ -46,22 +49,57 @@ namespace DvMod.HeadsUpDisplay
         {
             if (double.IsNaN(distance) || double.IsInfinity(distance) || distance < 0)
                 throw new ArgumentOutOfRangeException(nameof(distance));
-            Id = id ?? "";
             Distance = distance;
-            Kind = kind;
-            Label = label ?? "";
-            Aspect = aspect ?? "";
-            ColorHex = colorHex ?? "";
-            Fact = fact ?? "";
-            Freshness = freshness ?? "";
-            AppliesToTravel = appliesToTravel;
-            Code = code ?? "";
-            Marker = marker ?? "";
-            SpeedLimitKph = speedLimitKph;
-            AlternateSpeedLimitKph = alternateSpeedLimitKph;
-            OtherBranch = otherBranch;
-            TrailingSetForRoute = trailingSetForRoute;
-            NamedTrack = namedTrack;
+            details = new Details(id, kind, label, aspect, colorHex, fact, freshness, appliesToTravel,
+                code, marker, speedLimitKph, alternateSpeedLimitKph, otherBranch, trailingSetForRoute, namedTrack);
+        }
+
+        private RouteEvent(Details source, double distance)
+        {
+            if (double.IsNaN(distance) || double.IsInfinity(distance) || distance < 0)
+                throw new ArgumentOutOfRangeException(nameof(distance));
+            details = source;
+            Distance = distance;
+        }
+
+        private sealed class Details
+        {
+            public string Id { get; }
+            public RouteEventKind Kind { get; }
+            public string Label { get; }
+            public string Aspect { get; }
+            public string ColorHex { get; }
+            public string Fact { get; }
+            public string Freshness { get; }
+            public bool AppliesToTravel { get; }
+            public string Code { get; }
+            public string Marker { get; }
+            public double? SpeedLimitKph { get; }
+            public double? AlternateSpeedLimitKph { get; }
+            public bool OtherBranch { get; }
+            public bool TrailingSetForRoute { get; }
+            public bool NamedTrack { get; }
+
+            public Details(string id, RouteEventKind kind, string label, string aspect, string colorHex,
+                string fact, string freshness, bool appliesToTravel, string code, string marker,
+                double? speedLimitKph, double? alternateSpeedLimitKph, bool otherBranch, bool trailingSetForRoute, bool namedTrack)
+            {
+                Id = id ?? "";
+                Kind = kind;
+                Label = label ?? "";
+                Aspect = aspect ?? "";
+                ColorHex = colorHex ?? "";
+                Fact = fact ?? "";
+                Freshness = freshness ?? "";
+                AppliesToTravel = appliesToTravel;
+                Code = code ?? "";
+                Marker = marker ?? "";
+                SpeedLimitKph = speedLimitKph;
+                AlternateSpeedLimitKph = alternateSpeedLimitKph;
+                OtherBranch = otherBranch;
+                TrailingSetForRoute = trailingSetForRoute;
+                NamedTrack = namedTrack;
+            }
         }
 
         /// <summary>
@@ -69,10 +107,10 @@ namespace DvMod.HeadsUpDisplay
         /// a field added later cannot be dropped on the way to the screen.
         /// </summary>
         public RouteEvent With(double distance, string fact, string freshness) =>
-            new RouteEvent(Id, distance, Kind, Label, Aspect, ColorHex, fact, freshness, AppliesToTravel,
+            fact == Fact && freshness == Freshness ? At(distance) : new RouteEvent(Id, distance, Kind, Label, Aspect, ColorHex, fact, freshness, AppliesToTravel,
                 Code, Marker, SpeedLimitKph, AlternateSpeedLimitKph, OtherBranch, TrailingSetForRoute, NamedTrack);
 
-        public RouteEvent At(double distance) => With(distance, Fact, Freshness);
+        public RouteEvent At(double distance) => new RouteEvent(details, distance);
     }
 
     /// <summary>Which limits on a switch speed board describe a branch the route does not take.</summary>
@@ -134,6 +172,21 @@ namespace DvMod.HeadsUpDisplay
             SignalCoverage = signalCoverage ?? "";
             Diagnostics = Array.AsReadOnly((diagnostics ?? Enumerable.Empty<string>()).ToArray());
             UpdatedAtUtc = updatedAtUtc ?? DateTime.UtcNow;
+        }
+
+        // Only immutable views or privately owned, frozen arrays may cross this boundary.
+        internal RouteSnapshot(RouteSnapshot<TTrack> source, double reached,
+            IReadOnlyList<RouteInterval<TTrack>> intervals, IReadOnlyList<RouteEvent> events,
+            IReadOnlyList<RouteProfilePoint> profile, bool collecting, string coverage, string signals,
+            IReadOnlyList<string> diagnostics, DateTime updated)
+            : this(source, collecting, coverage, signals)
+        {
+            ReachedDistance = reached;
+            Intervals = intervals;
+            Events = events;
+            Profile = profile;
+            Diagnostics = diagnostics;
+            UpdatedAtUtc = updated;
         }
 
         public static RouteSnapshot<TTrack> Empty(double requestedDistance = 50000) =>

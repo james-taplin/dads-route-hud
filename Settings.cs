@@ -67,8 +67,17 @@ namespace DvMod.HeadsUpDisplay
 
                 public override string ToString() => $"{providerLabel}: {unitSymbol}, {precision}";
 
+                private string? resolvedSymbol;
+                private Dimension? resolvedDimension;
+                private Unit? resolvedUnit;
+
                 public bool TryGetUnit(Dimension dimension, out Unit unit)
                 {
+                    if (resolvedUnit != null && unitSymbol == resolvedSymbol && ReferenceEquals(dimension, resolvedDimension))
+                    {
+                        unit = resolvedUnit;
+                        return true;
+                    }
                     var symbol = unitSymbol;
                     if (symbol.Length == 0)
                         symbol = GetDisplaySymbols(dimension).FirstOrDefault() ?? "";
@@ -81,7 +90,9 @@ namespace DvMod.HeadsUpDisplay
                         return false;
                     }
 
-                    unit = (Unit)maybeUnit;
+                    resolvedDimension = dimension;
+                    resolvedSymbol = unitSymbol;
+                    unit = resolvedUnit = (Unit)maybeUnit;
                     return true;
                 }
 

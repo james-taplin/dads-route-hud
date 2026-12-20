@@ -42,6 +42,17 @@ internal static class RouteServiceProgram
         for (var i = 0; i < 4; i++) Frame(car, 1 + i * 0.3f, 10);
         Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal), "Initial signal sample is ready");
         CheckPublishedSpeedLimits("Initial merged publication");
+        var steady = RouteMonitorService.Current;
+        Check(steady.Events.SequenceEqual(steady.Events.OrderBy(e => e.Distance).ThenBy(e => e.Id, StringComparer.Ordinal)),
+            "Merged native boards and optional signals retain distance and ID ordering");
+        Frame(car, 2.2f, 10);
+        Check(ReferenceEquals(steady, RouteMonitorService.Current), "Stationary unchanged sample reuses its snapshot");
+        OptionalSignalTelemetry.UpcomingSignals[0].Aspect = "Red";
+        OptionalSignalTelemetry.SampleVersion++;
+        Frame(car, 2.5f, 10);
+        Check(RouteMonitorService.Current.Events.Any(e => e.Kind == RouteEventKind.Signal && e.Aspect == "Red")
+            && steady.Events.Any(e => e.Kind == RouteEventKind.Signal && e.Aspect == "Green"),
+            "Same-status signal refresh updates the display without mutating the previous sample");
         var resets = OptionalSignalTelemetry.ResetCount;
         // Finish a replacement after travelling 10 metres on the old capture. The new origin is 20,
         // and must not inherit the old capture's 10-metre offset on its completion frame.

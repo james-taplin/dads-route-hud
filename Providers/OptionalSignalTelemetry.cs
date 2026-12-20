@@ -47,6 +47,7 @@ namespace DvMod.HeadsUpDisplay
         internal static object? ActiveSignalSource => signalSource;
         internal static object? ActiveTrafficSource => trafficSourceIdentity;
         public static bool IsAvailable => managerType != null;
+        internal static long SampleVersion { get; private set; }
         public static float SampledAt { get; private set; }
         public static string Status { get; private set; } = "Signals unavailable";
         public static string GetTrackReservation(RailTrack track)
@@ -55,6 +56,7 @@ namespace DvMod.HeadsUpDisplay
         public static void Reset()
         {
             Cancel();
+            SampleVersion++;
             readings = Array.Empty<SignalTrackEvent>();
             reservations.Clear();
             diagnostics = Array.Empty<string>();
@@ -79,6 +81,7 @@ namespace DvMod.HeadsUpDisplay
             catch (Exception exception)
             {
                 Cancel();
+                SampleVersion++;
                 readings = Array.Empty<SignalTrackEvent>();
                 reservations.Clear();
                 SampledAt = 0;
@@ -93,6 +96,7 @@ namespace DvMod.HeadsUpDisplay
             if (changed || car != snapshotCar || routeRevision != snapshotRevision)
             {
                 Cancel();
+                SampleVersion++;
                 readings = Array.Empty<SignalTrackEvent>();
                 reservations.Clear();
                 diagnostics = Array.Empty<string>();
@@ -146,6 +150,7 @@ namespace DvMod.HeadsUpDisplay
         private static void Publish(ReadPass result)
         {
             result.Signals.Sort((a, b) => a.span.CompareTo(b.span));
+            SampleVersion++;
             readings = result.Signals.ToArray();
             // ReadPass is retired immediately after publication; hand over its dictionary
             // rather than duplicate every reservation on each half-second refresh.
@@ -163,6 +168,7 @@ namespace DvMod.HeadsUpDisplay
 
         private static IEnumerable<int> Collect(IReadOnlyList<RouteInterval<RailTrack>> intervals, ReadPass result)
         {
+            if (managerType == null && graphHolder == null) yield break;
             var byTrack = new Dictionary<RailTrack, List<RouteInterval<RailTrack>>>();
             foreach (var interval in intervals)
             {
@@ -293,7 +299,7 @@ namespace DvMod.HeadsUpDisplay
                 var occupied = isTrackOccupied != null && occupancyMode != null
                     && isTrackOccupied.Invoke(null, new[] { (object)track, occupancyMode }) is bool stock && stock;
                 var owner = ReadReservationOwner(track);
-                return ReservationText(occupied, owner == null ? Array.Empty<string>() : new[] { owner });
+                return SingleReservation(occupied, owner);
             }
             catch (Exception exception)
             {
@@ -303,6 +309,12 @@ namespace DvMod.HeadsUpDisplay
         }
         internal const string OccupiedText = "Occupied";
         internal const string OwnerYou = "you", OwnerAI = "AI", OwnerPlayer = "player", OwnerUnknown = "";
+
+        private static string SingleReservation(bool occupied, string? owner)
+        {
+            if (owner == null) return occupied ? OccupiedText : "";
+            return occupied ? OccupiedText + " · " + Phrase(owner) : Phrase(owner);
+        }
 
         private static string Phrase(string owner)
         {
@@ -318,6 +330,7 @@ namespace DvMod.HeadsUpDisplay
         /// <summary>Short list text: "Occupied", "Reserved by you", "AI reserved", "Occupied · AI reserved".</summary>
         internal static string ReservationText(bool occupied, IReadOnlyList<string> owners)
         {
+            if (owners.Count <= 1) return SingleReservation(occupied, owners.Count == 0 ? null : owners[0]);
             var parts = new List<string>();
             if (occupied) parts.Add(OccupiedText);
             var named = owners.Where(owner => owner.Length > 0).Distinct().ToList();
@@ -326,9 +339,10 @@ namespace DvMod.HeadsUpDisplay
             return string.Join(" · ", parts);
         }
 
+        private static readonly string[] knownOwners = { OwnerAI, OwnerYou, OwnerPlayer };
         private static string? ReservationOwnerOf(string state)
         {
-            foreach (var owner in new[] { OwnerAI, OwnerYou, OwnerPlayer })
+            foreach (var owner in knownOwners)
                 if (state.Contains(Phrase(owner))) return owner;
             return state.Contains(Phrase(OwnerUnknown)) ? OwnerUnknown : null;
         }

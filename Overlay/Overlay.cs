@@ -116,6 +116,8 @@ namespace DvMod.HeadsUpDisplay
         private float innerWidth;
         private int fontSize, columns;
         private string identity = "", summary = "";
+        private (int count, double length, double tonnes, bool feet) lastSummary;
+        private string lastSummaryText = "";
         private string guidance = "";
         private TrainCar? sampledCar;
         private Rect mainRect, graphRect, metricsRect;
@@ -125,7 +127,15 @@ namespace DvMod.HeadsUpDisplay
         private Action drawMain = null!, drawGraph = null!, toggleRoute = null!, drawMetricContent = null!, toggleMetrics = null!;
         private readonly List<(string label, string value, float labelWidth, float valueWidth)> metrics =
             new List<(string, string, float, float)>();
-        private readonly List<List<int>> metricRows = new List<List<int>>();
+        private IDataProvider[] ordered = Array.Empty<IDataProvider>();
+        private int registryRevision = -1, metricFont, metricColumnCount, metricLines;
+        private bool metricCompact;
+        private readonly List<Rect> metricCells = new List<Rect>();
+        private readonly List<RouteEvent> visible = new List<RouteEvent>();
+        private readonly List<float> heights = new List<float>();
+        private readonly List<string> expired = new List<string>();
+        private Dictionary<string, (RouteEvent source, string description, float height)> nextRowCache =
+            new Dictionary<string, (RouteEvent, string, float)>(StringComparer.Ordinal);
         private readonly List<(string distance, string description, float height, RouteEvent source)> eventRows =
             new List<(string, string, float, RouteEvent)>();
         private readonly Dictionary<string, (RouteEvent source, int state, string text)> eventSpeedText =
@@ -291,7 +301,7 @@ namespace DvMod.HeadsUpDisplay
                 && eventFontSize == fontSize && eventPadding == Styles.Padding
                 && eventFilterKey == filterKey && eventDistanceUnits == units) return;
             using var timing = HudTimings.Measure(HudTimingStage.ListLayout);
-            var visible = new List<RouteEvent>();
+            visible.Clear();
             var opposingHidden = 0;
             var filtered = 0;
             foreach (var item in route.Events)
@@ -317,15 +327,20 @@ namespace DvMod.HeadsUpDisplay
             var sameFont = eventFontSize == fontSize;
             // Keep this column independent of the current rows and countdown. Otherwise losing
             // the widest distance can rewrap every description and make a stationary list jump.
-            var distanceSample = RouteMonitor.EventDistance(route.RequestedDistance);
-            distanceSample = new string(distanceSample.Select(c => char.IsDigit(c) ? '8' : c).ToArray());
-            var shortSample = units == Settings.TrackInfoSettings.EventDistanceUnits.m ? "888.88 m"
-                : units == Settings.TrackInfoSettings.EventDistanceUnits.mi ? "88.88 mi" : "88.8 km";
-            eventDistanceWidth = Mathf.Max(Styles.TextWidth(distanceSample, Styles.routeDistance),
-                Styles.TextWidth(shortSample, Styles.routeDistance));
+            if (!sameFont || eventSnapshot == null || eventDistanceUnits != units
+                || eventSnapshot.RequestedDistance != route.RequestedDistance || eventCapturedWidth != innerWidth
+                || eventPadding != Styles.Padding)
+            {
+                var distanceSample = RouteMonitor.EventDistance(route.RequestedDistance);
+                distanceSample = new string(distanceSample.Select(c => char.IsDigit(c) ? '8' : c).ToArray());
+                var shortSample = units == Settings.TrackInfoSettings.EventDistanceUnits.m ? "888.88 m"
+                    : units == Settings.TrackInfoSettings.EventDistanceUnits.mi ? "88.88 mi" : "88.8 km";
+                eventDistanceWidth = Mathf.Max(Styles.TextWidth(distanceSample, Styles.routeDistance),
+                    Styles.TextWidth(shortSample, Styles.routeDistance));
+            }
             foreach (var item in visible)
             {
-                var distance = RouteMonitor.EventDistance(item.Distance);
+                var distance = ""; // Format only when the row actually enters the viewport.
                 var unchanged = eventRowCache.TryGetValue(item.Id, out var cached) && RouteListText.SameDescription(cached.source, item);
                 eventRows.Add((distance, unchanged ? cached.description : RouteListText.Description(item), 0, item));
             }
@@ -333,8 +348,8 @@ namespace DvMod.HeadsUpDisplay
             var descriptionWidth = Mathf.Max(1, innerWidth - eventDistanceWidth - ColumnSpacing);
             var sameWrapping = sameFont && eventDescriptionWidth == descriptionWidth;
             eventDescriptionWidth = descriptionWidth;
-            var heights = new float[eventRows.Count];
-            var nextRowCache = new Dictionary<string, (RouteEvent source, string description, float height)>(visible.Count, StringComparer.Ordinal);
+            heights.Clear();
+            nextRowCache.Clear();
             for (var index = 0; index < eventRows.Count; index++)
             {
                 var row = eventRows[index];
@@ -343,13 +358,19 @@ namespace DvMod.HeadsUpDisplay
                     && cached.description == row.description ? cached.height
                     : Mathf.Max(fontSize + 6, Styles.TextHeight(row.description, Styles.routeText, eventDescriptionWidth));
                 eventRows[index] = (row.distance, row.description, height, item);
-                heights[index] = height + Mathf.Max(3, Styles.Padding);
+                heights.Add(height + Mathf.Max(3, Styles.Padding));
                 nextRowCache[item.Id] = (item, row.description, height);
             }
             // Only this generation survives: passed or filtered events cannot accumulate in a history cache.
+            var previous = eventRowCache;
             eventRowCache = nextRowCache;
-            foreach (var id in eventSpeedText.Keys.Where(id => !nextRowCache.ContainsKey(id)).ToArray()) eventSpeedText.Remove(id);
-            eventListLayout = new RouteListLayout(heights);
+            nextRowCache = previous;
+            nextRowCache.Clear();
+            expired.Clear();
+            foreach (var id in eventSpeedText.Keys)
+                if (!eventRowCache.ContainsKey(id)) expired.Add(id);
+            foreach (var id in expired) eventSpeedText.Remove(id);
+            eventListLayout.Reset(heights);
             eventSnapshot = route;
             eventCapturedWidth = innerWidth;
             eventFontSize = fontSize;
@@ -357,28 +378,59 @@ namespace DvMod.HeadsUpDisplay
             eventFilterKey = filterKey;
             eventDistanceUnits = units;
         }
+        internal void InvalidateMetrics() => registryRevision = -1;
+
         private void CaptureMetrics(Settings.DrivingInfoSettings settings)
         {
-            metrics.Clear(); metricRows.Clear();
             if (!showMetrics && !(showMain && dockMetrics)) return;
-            var ordered = settings.OrderedProviders().ToArray();
-            foreach (var provider in ordered)
+            var rebuild = registryRevision != Registry.Revision || metricFont != fontSize
+                || metricColumnCount != columns || metricCompact != compact;
+            if (rebuild)
+            {
+                ordered = settings.OrderedProviders().ToArray();
+                metrics.Clear();
+                metricCells.Clear();
+                foreach (var provider in ordered)
+                {
+                    metrics.Add((provider.Label, "", Styles.TextWidth(provider.Label, Styles.noWrap), 0));
+                    metricCells.Add(default);
+                }
+                if (compact)
+                    metricColumns = MetricColumns.Arrange(ordered.Select(p => settings.GetProviderSettings(p).column).ToArray(),
+                        ordered.Select(p => MetricGroups.Of(p.Label)).ToArray(), columns);
+                registryRevision = Registry.Revision;
+                metricFont = fontSize;
+                metricColumnCount = columns;
+                metricCompact = compact;
+            }
+            var line = fontSize + 6;
+            metricLines = 0;
+            var x = 0f;
+            for (var i = 0; i < ordered.Length; i++)
             {
                 var value = "--";
-                if (sampledCar != null && provider.TryGetFormatted(sampledCar, out var formatted) && !string.IsNullOrEmpty(formatted)) value = formatted;
-                metrics.Add((provider.Label, value, Styles.TextWidth(provider.Label, Styles.noWrap), Styles.TextWidth(value, Styles.noWrapBold)));
+                if (sampledCar != null && ordered[i].TryGetFormatted(sampledCar, out var text) && !string.IsNullOrEmpty(text)) value = text;
+                var m = metrics[i];
+                if (m.value != value)
+                {
+                    m.value = value;
+                    m.valueWidth = Styles.TextWidth(value, Styles.noWrapBold);
+                    metrics[i] = m;
+                }
+                if (compact) continue;
+                var width = Mathf.Min(metricsWidth, m.labelWidth + 5 + m.valueWidth);
+                if (i == 0 || x + width > metricsWidth) { metricLines++; x = 0; }
+                metricCells[i] = new Rect(x, (metricLines - 1) * line, width, line);
+                x += width + ColumnSpacing;
             }
-            var assignments = ordered.Select(p => settings.GetProviderSettings(p).column).ToArray();
-            var groups = ordered.Select(p => MetricGroups.Of(p.Label)).ToArray();
-            metricColumns = MetricColumns.Arrange(assignments, groups, columns);
-            var used = 0f;
-            for (var index = 0; index < metrics.Count; index++)
+            if (!compact) return;
+            var columnWidth = Mathf.Max(1, (metricsWidth - (columns - 1) * ColumnSpacing) / columns);
+            for (var c = 0; c < metricColumns.Count; c++)
             {
-                var cellWidth = Mathf.Min(metricsWidth, metrics[index].labelWidth + 5 + metrics[index].valueWidth);
-                if (metricRows.Count == 0 || used + ColumnSpacing + cellWidth > metricsWidth)
-                { metricRows.Add(new List<int>()); used = 0; }
-                metricRows[metricRows.Count - 1].Add(index);
-                used += (used > 0 ? ColumnSpacing : 0) + cellWidth;
+                var column = metricColumns[c];
+                metricLines = Math.Max(metricLines, column.Count);
+                for (var row = 0; row < column.Count; row++)
+                    metricCells[column[row]] = new Rect(c * (columnWidth + ColumnSpacing), row * line, columnWidth, line);
             }
         }
         private void DrawDetachedGraph()
@@ -395,7 +447,7 @@ namespace DvMod.HeadsUpDisplay
                 GUILayout.Label(guidance, Styles.wrappedText, GUILayout.Width(innerWidth));
             if (dockGraph) { GUILayout.Space(2); RouteMonitor.DrawPassive(); }
             if (summary.Length > 0) { GUILayout.Space(4); GUILayout.Label(summary, Styles.noWrap, GUILayout.Width(innerWidth)); }
-            if (drawCarList) CarList.DrawCarList();
+            if (drawCarList) CarList.DrawCarList(mainWindow.VisibleContentTop, mainWindow.VisibleContentBottom);
             if (showEvents)
             {
                 DrawEvents();
@@ -405,53 +457,34 @@ namespace DvMod.HeadsUpDisplay
         }
         private void DrawMetrics()
         {
-            if (compact)
+            if (metricLines == 0) return;
+            var height = metricLines * (fontSize + 6);
+            var area = GUILayoutUtility.GetRect(metricsWidth, height, GUILayout.Width(metricsWidth), GUILayout.Height(height));
+            if (Event.current.type != EventType.Repaint) return;
+            var window = metricsDetached ? metricsWindow : mainWindow;
+            for (var i = 0; i < metrics.Count; i++)
             {
-                var columnWidth = Mathf.Max(1, (metricsWidth - (columns - 1) * ColumnSpacing) / columns);
-                GUILayout.BeginHorizontal(GUILayout.Width(metricsWidth));
-                for (var c = 0; c < metricColumns.Count; c++)
-                {
-                    if (c > 0) GUILayout.Space(ColumnSpacing);
-                    GUILayout.BeginVertical(GUILayout.Width(columnWidth));
-                    foreach (var index in metricColumns[c]) DrawMetric(index, columnWidth, true);
-                    GUILayout.EndVertical();
-                }
-                GUILayout.EndHorizontal();
-                if (Event.current.type == EventType.Repaint && metricColumns.Count > 1)
-                {
-                    var area = GUILayoutUtility.GetLastRect();
-                    if (area.height <= 2) return;
-                    var saved = GUI.color;
-                    GUI.color = new Color(0.8f, 0.86f, 0.9f, saved.a * 0.36f);
-                    for (var c = 1; c < metricColumns.Count; c++)
-                    {
-                        var x = Mathf.Floor(area.x + c * (columnWidth + ColumnSpacing) - ColumnSpacing / 2f);
-                        GUI.DrawTexture(new Rect(x, area.y + 1, 1, area.height - 2), Texture2D.whiteTexture);
-                    }
-                    GUI.color = saved;
-                }
+                var cell = metricCells[i];
+                cell.x += area.x;
+                cell.y += area.y;
+                if (cell.yMax < window.VisibleContentTop || cell.y > window.VisibleContentBottom) continue;
+                var metric = metrics[i];
+                var valueWidth = Mathf.Min(metric.valueWidth, Mathf.Max(1, cell.width - 6));
+                var labelWidth = Mathf.Min(metric.labelWidth, Mathf.Max(1, cell.width - valueWidth - 5));
+                GUI.Label(new Rect(cell.x, cell.y, labelWidth, cell.height), metric.label, Styles.noWrap);
+                var x = compact ? cell.xMax - valueWidth : cell.x + labelWidth + 5;
+                GUI.Label(new Rect(x, cell.y, valueWidth, cell.height), metric.value, Styles.noWrapBold);
             }
-            else foreach (var row in metricRows)
+            if (!compact || columns < 2) return;
+            var columnWidth = Mathf.Max(1, (metricsWidth - (columns - 1) * ColumnSpacing) / columns);
+            var saved = GUI.color;
+            GUI.color = new Color(0.8f, 0.86f, 0.9f, saved.a * 0.36f);
+            for (var c = 1; c < columns; c++)
             {
-                GUILayout.BeginHorizontal(GUILayout.Width(metricsWidth));
-                foreach (var index in row)
-                {
-                    if (index != row[0]) GUILayout.Space(ColumnSpacing);
-                    DrawMetric(index, Mathf.Min(metricsWidth, metrics[index].labelWidth + 5 + metrics[index].valueWidth), false);
-                }
-                GUILayout.EndHorizontal();
+                var x = Mathf.Floor(area.x + c * (columnWidth + ColumnSpacing) - ColumnSpacing / 2f);
+                GUI.DrawTexture(new Rect(x, area.y + 1, 1, area.height - 2), Texture2D.whiteTexture);
             }
-        }
-        private void DrawMetric(int index, float cellWidth, bool column)
-        {
-            var metric = metrics[index];
-            var valueWidth = Mathf.Min(metric.valueWidth, Mathf.Max(1, cellWidth - 6));
-            var labelWidth = Mathf.Min(metric.labelWidth, Mathf.Max(1, cellWidth - valueWidth - 5));
-            GUILayout.BeginHorizontal(GUILayout.Width(cellWidth));
-            GUILayout.Label(metric.label, Styles.noWrap, GUILayout.Width(labelWidth));
-            if (column) GUILayout.FlexibleSpace(); else GUILayout.Space(5);
-            GUILayout.Label(metric.value, Styles.noWrapBold, GUILayout.Width(valueWidth));
-            GUILayout.EndHorizontal();
+            GUI.color = saved;
         }
         private void DrawEvents()
         {
@@ -470,6 +503,11 @@ namespace DvMod.HeadsUpDisplay
             for (var index = visible.first; index < visible.first + visible.count; index++)
             {
                 var row = eventRows[index];
+                if (row.distance.Length == 0)
+                {
+                    row.distance = RouteMonitor.EventDistance(row.source.Distance);
+                    eventRows[index] = row;
+                }
                 var y = area.y + eventListLayout.Top(index);
                 var description = row.description;
                 var item = row.source;
@@ -505,9 +543,15 @@ namespace DvMod.HeadsUpDisplay
         {
             var train = sampledCar?.trainset;
             if (!trainSettings.enabled || !trainSettings.showTrainInfo || train == null) return "";
-            var length = trainSettings.lengthUnits == Settings.TrainInfoSettings.LengthUnits.ft
-                ? $"{new Quantities.Length(train.OverallLength()).In(Foot):F0} ft" : $"{train.OverallLength():F0} m";
-            return $"Train · {train.cars.Count} cars · {length} · {train.TotalMass() / 1000:F0} t total";
+            var feet = trainSettings.lengthUnits == Settings.TrainInfoSettings.LengthUnits.ft;
+            var sample = (count: train.cars.Count, length: (double)train.OverallLength(), tonnes: (double)(train.TotalMass() / 1000), feet);
+            if (sample != lastSummary || lastSummaryText.Length == 0)
+            {
+                var length = feet ? $"{new Quantities.Length(sample.length).In(Foot):F0} ft" : $"{sample.length:F0} m";
+                lastSummaryText = $"Train · {sample.count} cars · {length} · {sample.tonnes:F0} t total";
+                lastSummary = sample;
+            }
+            return lastSummaryText;
         }
         public void ResetPosition() { Release(); layoutReady = false; }
         private void Release() { mainWindow.Release(); graphWindow.Release(); metricsWindow.Release(); }

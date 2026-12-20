@@ -45,6 +45,14 @@ internal static class NativeTelemetryProgram
         Check(HudMain.settings.drivingInfoSettings.disabledProviders.Contains("Sim: throttle [RAW]"), "New raw diagnostics remain disabled by default through the production registry");
         var raw = Registry.GetProvider("Sim: throttle [RAW]")!;
         Check(raw.TryGetFormatted(car, out var formatted) && formatted == "0.25", "Registered raw providers read and format the telemetry value");
+        Check(raw.TryGetFormatted(car, out var repeated) && ReferenceEquals(formatted, repeated), "Unchanged raw text is reused");
+        var pressure = new QuantityQueryDataProvider<QuantitiesNet.Dimensions.Pressure>("Test pressure",
+            _ => new QuantitiesNet.Quantities.Pressure(2.25, QuantitiesNet.Units.Bar));
+        Check(pressure.TryGetFormatted(car, out var whole) && pressure.TryGetFormatted(car, out var again)
+            && ReferenceEquals(whole, again), "Stable quantity text is reused");
+        HudMain.settings.drivingInfoSettings.GetProviderSettings(pressure).precision = 2;
+        Check(pressure.TryGetFormatted(car, out var precise) && precise.StartsWith("2.25 ") && precise != whole,
+            "Changing precision invalidates quantity text even when the reading is unchanged");
         var other = new TrainCar();
         Check(NativeTelemetry.PortValue(other, "throttle") == null && NativeTelemetry.Acceleration(other) == null, "A different car cannot read the selected cache");
         port.Value = float.NaN;
@@ -52,6 +60,7 @@ internal static class NativeTelemetryProgram
         port.Value = float.PositiveInfinity;
         Check(NativeTelemetry.PortValue(car, "throttle") == null, "Infinite ports are unavailable");
         port.Value = 0.75f;
+        Check(raw.TryGetFormatted(car, out var changedText) && changedText == "0.75", "Live changes invalidate formatted text");
         Check(Near(NativeTelemetry.PortValue(car, "throttle"), 0.75f), "Cached port identities read live values");
 
         var initialEnumerations = simComponents.Enumerations;

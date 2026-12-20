@@ -1,6 +1,5 @@
 using QuantitiesNet;
 using System;
-using System.Linq;
 
 namespace DvMod.HeadsUpDisplay
 {
@@ -8,6 +7,9 @@ namespace DvMod.HeadsUpDisplay
     {
         private readonly Func<TrainCar, float?> provider;
         private readonly Func<float, string> formatter;
+        private float lastValue = float.NaN;
+        private string lastText = "";
+        private IFormatProvider? lastCulture;
         private bool loggedFailure;
 
         public FloatQueryDataProvider(string label, Func<TrainCar, float?> provider, Func<float, string> formatter, IComparable? order = null, bool hidden = false)
@@ -21,7 +23,14 @@ namespace DvMod.HeadsUpDisplay
         {
             if (TryGetValue(car, out var v))
             {
-                s = formatter(v);
+                var culture = System.Globalization.CultureInfo.CurrentCulture;
+                if (v != lastValue || !ReferenceEquals(culture, lastCulture))
+                {
+                    lastText = formatter(v);
+                    lastCulture = culture;
+                    lastValue = v;
+                }
+                s = lastText;
                 return true;
             }
             s = "";
@@ -65,7 +74,13 @@ namespace DvMod.HeadsUpDisplay
             this.provider = provider;
         }
 
-        public Dimension Dimension => Dimension.ForType<D>();
+        private static readonly Dimension dimension = Dimension.ForType<D>();
+        public Dimension Dimension => dimension;
+        private double lastScalar = double.NaN;
+        private int lastPrecision;
+        private Unit? lastUnit;
+        private IFormatProvider? lastCulture;
+        private string lastText = "";
 
         public override bool TryGetFormatted(TrainCar car, out string s)
         {
@@ -74,9 +89,17 @@ namespace DvMod.HeadsUpDisplay
                 var settings = Main.settings.drivingInfoSettings.GetProviderSettings(this);
                 if (settings.TryGetUnit(Dimension, out var unit))
                 {
-                    var format = $"F{settings.precision}";
-                    var strValue = v.In(unit).ToString(format);
-                    s = $"{strValue} {unit.Symbol}";
+                    var culture = System.Globalization.CultureInfo.CurrentCulture;
+                    if (v.Scalar != lastScalar || !ReferenceEquals(unit, lastUnit)
+                        || settings.precision != lastPrecision || !ReferenceEquals(culture, lastCulture))
+                    {
+                        lastText = v.In(unit).ToString("F" + settings.precision, culture) + " " + unit.Symbol;
+                        lastScalar = v.Scalar;
+                        lastUnit = unit;
+                        lastPrecision = settings.precision;
+                        lastCulture = culture;
+                    }
+                    s = lastText;
                     return true;
                 }
             }

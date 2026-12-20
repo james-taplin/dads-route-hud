@@ -51,6 +51,7 @@ namespace DvMod.HeadsUpDisplay
         private static void OnGui(UnityModManager.ModEntry modEntry)
         {
             settings.Draw();
+            Overlay.instance?.InvalidateMetrics();
         }
 
         private static void OnSaveGui(UnityModManager.ModEntry modEntry) => settings.Save(modEntry);

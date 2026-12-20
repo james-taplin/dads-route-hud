@@ -164,13 +164,16 @@ namespace DvMod.HeadsUpDisplay
     /// <summary>Offsets for every wrapped row, with a binary search into the scroll viewport.</summary>
     public sealed class RouteListLayout
     {
-        private readonly float[] offsets;
-        public int Count => offsets.Length - 1;
-        public float Height => offsets[offsets.Length - 1];
+        private float[] offsets = Array.Empty<float>();
+        public int Count { get; private set; }
+        public float Height => offsets[Count];
 
-        public RouteListLayout(IReadOnlyList<float> rowHeights)
+        public RouteListLayout(IReadOnlyList<float> rowHeights) => Reset(rowHeights);
+
+        internal void Reset(IReadOnlyList<float> rowHeights)
         {
-            offsets = new float[rowHeights.Count + 1];
+            Count = rowHeights.Count;
+            if (offsets.Length <= Count) offsets = new float[Math.Max(Count + 1, offsets.Length * 2)];
             for (var index = 0; index < rowHeights.Count; index++)
             {
                 var height = rowHeights[index];
@@ -180,7 +183,7 @@ namespace DvMod.HeadsUpDisplay
             }
         }
 
-        public float Top(int row) => offsets[row];
+        public float Top(int row) => (uint)row <= (uint)Count ? offsets[row] : throw new IndexOutOfRangeException();
 
         /// <summary>Returns all intersecting rows; nothing is removed from the scroll extent.</summary>
         public (int first, int count) VisibleRows(float top, float bottom)

@@ -12,11 +12,14 @@ namespace DvMod.HeadsUpDisplay
     {
         public static readonly Dictionary<string, IDataProvider> providers = new Dictionary<string, IDataProvider>();
 
+        internal static int Revision { get; private set; }
+
         public static void Register(IDataProvider dp)
         {
             var settings = Main.settings.drivingInfoSettings;
             var alreadyConfigured = settings.HasProviderSettings(dp.Label);
             providers[dp.Label] = dp;
+            Revision++;
             settings.EnsureProviderSettings(dp);
             // Discovering a new value must not silently expand an existing driving layout.
             if (!alreadyConfigured) settings.disabledProviders.Add(dp.Label);

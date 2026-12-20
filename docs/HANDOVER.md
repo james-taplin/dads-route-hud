@@ -1,8 +1,18 @@
 # Development status
 
+## 0.6.3 heap optimisation candidate
+
+Branch `codex/0.6.3-heap` starts at 6c719d5 (0.6.2). Layout, collection distances, signal sampling cadence and settings are unchanged by design. Metrics and car rows reserve passive rectangles and paint visible cells. Unit and text caches follow live values, settings and provider registration. Event rows reuse storage and format visible distances on demand. The graph caches axis labels, board colours and elevation ranges per layout. Speed comparisons still use live telemetry.
+
+RouteEvent is now a readonly value holding shared immutable details and a distance. Recompile any external code that directly references this type. Moving views project events, intervals and profile points from a frozen capture. Signal samples invalidate the merged view even when the status string is unchanged. No new runtime dependencies. The existing 0.6.2 ZIP is the reinstall source.
+
+On the same .NET 8 RouteCore fixture, shifting a synthetic 50 km route and scanning 50,000 remaining distances allocated 7,346,792 bytes on 0.6.2 and 656 bytes on the candidate. This excludes signal collection, layout and Unity. James's in-game check remains pending. Compare stationary and moving captures with the original settings and probe, including OnGUI, OnUpdate, collection frequency and frame intervals. Check compact and strip layouts, scrolling, detached windows, unit changes, signal updates, reversals, traffic, board colours and Route Manager guidance.
+
+## Previous builds
+
 0.6.2 adds optional Dad's Route Manager 0.4.0 guidance. ManagerGuidance reads the active mod's GetHudText delegate in Update for the selected car. The overlay captures the result at layout and displays it in the main and detached route windows. Track observations remain based on physical points. The 0.6.1 baseline was verified against its existing ZIP. All ten suites, 71 metadata checks, package audit and 12 installer fixtures passed for the integration. AI Traffic 0.3.0 came from the downloaded archive for offline metadata inspection, all other contract inputs from the installed game. Awaiting James's checks of layout, train changes, pauses, completion and clearing.
 
-Latest: 0.6.1 on branch claude/0.6.0-route-list (committed locally, not pushed), installed on
+Previous: 0.6.1 on branch claude/0.6.0-route-list (committed locally, not pushed), installed on
 19 December 2026 at James's request. Gameplay acceptance is pending. See the last section.
 
 Earlier candidate: 0.5.6 on codex/fix-route-speed-colours, based on installed 0.5.5 checkpoint

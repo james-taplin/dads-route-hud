@@ -17,9 +17,27 @@ namespace UnityEngine
         public static Color HSVToRGB(float h, float s, float v) => default;
     }
     public static class Mathf { public static float Lerp(float a, float b, float t) => a + (b - a) * Math.Max(0, Math.Min(1, t)); }
-    public sealed class GUIStyle { }
+    public sealed class GUIStyle { public float fixedHeight = 18; }
+    public enum EventType { Layout, Repaint }
+    public sealed class Event { public static Event current = new Event(); public EventType type = EventType.Repaint; }
+    public struct Rect
+    {
+        public float x, y, width, height;
+        public float yMax => y + height;
+        public Rect(float x, float y, float width, float height)
+        { this.x = x; this.y = y; this.width = width; this.height = height; }
+    }
+    public static class GUILayoutUtility
+    {
+        public static Rect GetRect(float width, float height, params GUILayoutOption[] options)
+        { GUILayout.Bands++; return new Rect(0, 0, width, height); }
+    }
     public sealed class GUILayoutOption { }
-    public static class GUI { public static Color contentColor; }
+    public static class GUI
+    {
+        public static Color contentColor;
+        public static void Label(Rect cell, string value, GUIStyle style) => GUILayout.Labels.Add(value);
+    }
     public static class GUILayout
     {
         public static readonly List<string> Labels = new List<string>();
@@ -30,6 +48,7 @@ namespace UnityEngine
         public static void EndVertical() { }
         public static void Label(string value, GUIStyle style, params GUILayoutOption[] options) => Labels.Add(value);
         public static void Space(float value) { }
+        public static GUILayoutOption Height(float value) => new GUILayoutOption();
         public static GUILayoutOption Width(float value) => new GUILayoutOption();
     }
 }
