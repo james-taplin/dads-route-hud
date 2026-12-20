@@ -1,0 +1,26 @@
+CREDITS
+=======
+
+Miles Spielberg (Zeibach, mspielberg)
+  The original Heads-up Display for Derail Valley and QuantitiesNet.
+
+Koteq (Kot)
+  Build 99 compatibility work. This fork starts from that work.
+
+Altfuture
+  Derail Valley.
+
+Unity Mod Manager and Harmony contributors
+  Mod loading and patching.
+
+James Taplin (JimTaplin)
+  Yet Another HUD: design, features and in-game tests.
+
+Codex and Claude
+  Coding help.
+
+
+This mod is released under the MIT licence. The original licences and
+notices are included. Game, Unity, mod-loader and optional-mod files
+are not included. Credits do not mean that the people above endorse
+this mod.

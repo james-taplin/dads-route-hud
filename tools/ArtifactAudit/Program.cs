@@ -38,16 +38,8 @@ var sources = new Dictionary<string, string>
     ["info.json"] = "info.json", [assembly] = "build/" + assembly,
     ["QuantitiesNet.dll"] = "build/QuantitiesNet.dll", ["LICENSE"] = "LICENSE",
     ["QuantitiesNet.LICENSE"] = "QuantitiesNet.LICENSE", ["THIRD_PARTY_NOTICES.txt"] = "THIRD_PARTY_NOTICES.txt",
-    ["README.md"] = "README.md", ["docs/VALIDATION.md"] = "docs/VALIDATION.md",
-    ["docs/PROJECT_CONTEXT.md"] = "docs/PROJECT_CONTEXT.md", ["docs/HANDOVER.md"] = "docs/HANDOVER.md"
+    ["README.txt"] = "package/README.txt", ["CREDITS.txt"] = "CREDITS.txt"
 };
-if (id == "DadsRouteHUD")
-{
-    sources["CREDITS.md"] = "CREDITS.md";
-    sources["docs/LICENSING.md"] = "docs/LICENSING.md";
-    sources["docs/NATIVE_SIGN_ASSOCIATION.md"] = "docs/NATIVE_SIGN_ASSOCIATION.md";
-    sources["docs/OPTIONAL_SIGNAL_ADAPTER.md"] = "docs/OPTIONAL_SIGNAL_ADAPTER.md";
-}
 using var archive = ZipFile.OpenRead(zip);
 if (archive.Entries.Count != sources.Count) throw new Exception("Unexpected ZIP count");
 var seenEntries = new HashSet<string>(StringComparer.Ordinal);

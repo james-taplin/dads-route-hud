@@ -60,4 +60,4 @@ To run every check, use `./Validate.ps1 -GamePath '<game path>'`. See [docs/VALI
 
 ## Licence and credits
 
-MIT. See [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Game, Unity, mod-loader and optional-mod files are not included.
+MIT. See [LICENSE](LICENSE), [CREDITS.txt](CREDITS.txt) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Game, Unity, mod-loader and optional-mod files are not included.

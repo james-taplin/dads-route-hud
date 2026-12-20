@@ -17,7 +17,7 @@ if (-not (Test-Path -LiteralPath $taskModRoot -PathType Container)) { throw 'Exp
 if ($taskInfo.Id -ne 'DadsRouteHUD' -or $taskInfo.AssemblyName -ne 'DadsRouteHUD.dll') { throw 'Wrong mod identity.' }
 $taskPackageHash = (Get-FileHash -LiteralPath $taskPackage -Algorithm SHA256).Hash
 if ($taskPackageHash -ne (Get-Content -LiteralPath "$taskPackage.sha256" -Raw).Split(' ')[0]) { throw 'Package hash mismatch.' }
-$taskAllowed = @('info.json','DadsRouteHUD.dll','QuantitiesNet.dll','LICENSE','QuantitiesNet.LICENSE','THIRD_PARTY_NOTICES.txt','CREDITS.md','docs/LICENSING.md','README.md','docs/VALIDATION.md','docs/PROJECT_CONTEXT.md','docs/HANDOVER.md','docs/NATIVE_SIGN_ASSOCIATION.md','docs/OPTIONAL_SIGNAL_ADAPTER.md')
+$taskAllowed = @('info.json','DadsRouteHUD.dll','QuantitiesNet.dll','LICENSE','QuantitiesNet.LICENSE','THIRD_PARTY_NOTICES.txt','README.txt','CREDITS.txt')
 Add-Type -AssemblyName System.IO.Compression
 $taskArchive = [IO.Compression.ZipFile]::OpenRead($taskPackage)
 try {

@@ -14,7 +14,7 @@ The licence files were compared against the local Git blobs at these revisions (
 
 ## What the package contains
 
-The ZIP holds the mod DLL, QuantitiesNet, `info.json`, the licences, notices, credits and these docs. It contains no game, Unity, UMM, Harmony or optional-mod files.
+The ZIP holds the mod DLL, QuantitiesNet, `info.json`, the licences, `THIRD_PARTY_NOTICES.txt`, `CREDITS.txt` and a plain-text user guide (`package/README.txt`). Developer docs stay in the source repository. It contains no game, Unity, UMM, Harmony or optional-mod files.
 
 When you redistribute, keep `LICENSE`, `QuantitiesNet.LICENSE` and `THIRD_PARTY_NOTICES.txt`. Credits alone do not meet MIT's notice condition.
 
