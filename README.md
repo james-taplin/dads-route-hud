@@ -53,6 +53,12 @@ The walker has no old 100-track, 64-signal or presentation-row completion cap. W
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
 
+## 0.6.6 — signal names and aspects
+
+Signal names and stop aspects now read from the DVSignals DEFAULT pack's own formats: `GF 3`,
+`Distant 12`, `Repeater 7`, `Signal 4`, and stops such as `Stop - train in block`,
+`Stop - reserved by another` and `Stop - points set against`. Colours and everything else are unchanged.
+
 ## 0.6.5 — readable route list
 
 - Switches name the road they are set for, such as `<- Switch to MF`, with the other roads on a dim

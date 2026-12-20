@@ -230,10 +230,16 @@ internal static class RouteCoreProgram
             && !RouteListText.IsHiddenRow(new RouteEvent("c", 1, RouteEventKind.Signal, "S1", "Clear", "#00FF00"))
             && !RouteListText.IsHiddenRow(new RouteEvent("o", 1, RouteEventKind.OtherSign, "Whistle board")), "Off signals and bare poles leave the list; real boards and lit signals stay");
         Check(SignalText.AspectText("CLEAR") == "Clear" && SignalText.AspectText("NEXT_STOP") == "Expect stop"
-            && SignalText.AspectText("STOP_DETECTED") == "Stop detected" && SignalText.AspectText("Custom steady") == "Custom steady",
+            && SignalText.AspectText("Custom steady") == "Custom steady",
             "Aspect ids read as plain words; written labels are left alone");
-        Check(SignalText.SignalName("S_66_Hp1(Clone)") == "S 66 Hp1" && SignalText.SignalName("  ") == "Signal" && SignalText.SignalName("1074") == "1074",
+        Check(SignalText.SignalName("S_66_Hp1(Clone)") == "S 66 Hp1" && SignalText.SignalName("  ") == "Signal" && SignalText.SignalName("S1074") == "S1074",
             "Signal names lose clone suffixes and underscore codes");
+        Check(SignalText.SignalName("GF\\n3") == "GF 3" && SignalText.SignalName("Ps\\n12") == "Distant 12"
+            && SignalText.SignalName("Pp\\n7") == "Repeater 7" && SignalText.SignalName("4") == "Signal 4",
+            "DEFAULT pack name formats lose their literal backslash-n and read as station/distant/repeater signals");
+        Check(SignalText.AspectText("STOP_DETECTED") == "Stop - train in block" && SignalText.AspectText("AGAINST_PATH") == "Stop - points set against"
+            && SignalText.AspectText("STOP_RESERVED") == "Stop - reserved by another" && SignalText.AspectText("DEPARTURE") == "Departure",
+            "Every stop aspect of the DEFAULT pack says what stopped it");
         Check(RouteListText.CoverageWarning("Observed native signs; coverage partial").Contains("speed limits or grades may be missing")
             && RouteListText.CoverageWarning("Native placement unavailable").Length > 0,
             "Incomplete source coverage warns that apparent gaps can omit speed limits and grades");

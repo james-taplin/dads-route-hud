@@ -22,9 +22,29 @@ namespace DvMod.HeadsUpDisplay
             return aspects[aspect] = BuildAspect(aspect);
         }
 
+        // Aspect ids defined by the installed DVSignals DEFAULT pack, worded from what each
+        // aspect's condition checks (Signals.Game.Aspects), not from its colour.
+        private static string? KnownAspect(string id)
+        {
+            switch (id)
+            {
+                case "STOP": return "Stop";
+                case "STOP_DETECTED": return "Stop - train in block";
+                case "STOP_RESERVED": return "Stop - reserved by another";
+                case "RESERVED_SELF": return "Stop - own reservation";
+                case "AGAINST_PATH": return "Stop - points set against";
+                case "SHUNTING_DISALLOWED": return "Stop - no shunting";
+                case "STOP_SPECIAL": return "Stop - special rule";
+                case "DEPARTURE": return "Departure";
+                default: return null;
+            }
+        }
+
         private static string BuildAspect(string? aspect)
         {
             var text = Trim(aspect);
+            var known = KnownAspect(text);
+            if (known != null) return known;
             if (text.Length == 0 || text.Any(char.IsLower) || !text.Any(char.IsLetter)) return text;
             var words = text.Replace('_', ' ').Replace('-', ' ').Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(word => word.ToLowerInvariant()).ToList();
@@ -43,9 +63,16 @@ namespace DvMod.HeadsUpDisplay
 
         private static string BuildName(string? name)
         {
-            var text = Trim(name);
+            // Pack name formats such as "{1}\\n{3}" keep a literal backslash-n between parts.
+            var text = Trim(name).Replace("\\n", " ").Replace('\r', ' ').Replace('\n', ' ');
+            while (text.Contains("  ")) text = text.Replace("  ", " ");
+            text = text.Trim();
             while (text.EndsWith("(Clone)", StringComparison.OrdinalIgnoreCase)) text = text.Substring(0, text.Length - 7).TrimEnd();
             if (text.IndexOf(' ') < 0 && text.IndexOf('_') >= 0) text = text.Replace('_', ' ').Trim();
+            // The default pack prefixes distant ("Ps") and repeater ("Pp") signals; a bare number is only an index.
+            if (text.StartsWith("Ps ", StringComparison.Ordinal)) text = "Distant " + text.Substring(3);
+            else if (text.StartsWith("Pp ", StringComparison.Ordinal)) text = "Repeater " + text.Substring(3);
+            else if (text.Length > 0 && text.All(char.IsDigit)) text = "Signal " + text;
             return text.Length > 0 ? text : "Signal";
         }
 
