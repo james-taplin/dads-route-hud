@@ -1,4 +1,4 @@
-# Dad's Route HUD — combined compact and driving-strip HUD
+# Yet Another HUD — combined compact and driving-strip HUD
 
 With Dad's Route Manager 0.4.0 active, the HUD shows your train's planned destination, distances and switching status. Track observations still follow the physical points. The guidance row disappears when you clear the route.
 
@@ -52,6 +52,13 @@ On the first load of 0.2.1, the simpler continuous view is selected once: option
 The walker has no old 100-track, 64-signal or presentation-row completion cap. Work continues across Update frames. Directed native intervals prevent repeated traversal, including return to the untravelled prefix of the starting track. A loop closes at the first already covered directed span. The display reports reached distance and actual termination, and shades unknown space. A shorter loop, dead end, missing geometry, partial sign association or unavailable signals is never labelled complete 50 km event coverage.
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
+
+## 0.6.7 — renamed Yet Another HUD
+
+The mod's public name is now Yet Another HUD: UMM display name, log line, README, credits, notices,
+documentation, release and repository description. The mod ID (`DadsRouteHUD`), DLL, install folder,
+settings, saved windows and the repository name are unchanged, so existing installs, saved
+settings, UMM flags and `LoadAfter` references keep working. Nothing else changed.
 
 ## 0.6.6 — signal names and aspects
 
@@ -257,7 +264,7 @@ Retain LICENSE, QuantitiesNet.LICENSE and THIRD_PARTY_NOTICES.txt. This public f
 
 ## Licence and credits
 
-Dad's Route HUD and its fork additions are distributed under [MIT](LICENSE). Original copyright/permission notices are retained. See [credits](CREDITS.md), [third-party notices](THIRD_PARTY_NOTICES.txt), the separate [QuantitiesNet licence](QuantitiesNet.LICENSE), and the [pinned-source verification](docs/LICENSING.md).
+Yet Another HUD and its fork additions are distributed under [MIT](LICENSE). Original copyright/permission notices are retained. See [credits](CREDITS.md), [third-party notices](THIRD_PARTY_NOTICES.txt), the separate [QuantitiesNet licence](QuantitiesNet.LICENSE), and the [pinned-source verification](docs/LICENSING.md).
 
 
 ## Three independent sections (0.3.0)

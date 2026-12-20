@@ -1,8 +1,8 @@
 {
   "Id": "DadsRouteHUD",
-  "DisplayName": "Dad's Route HUD",
+  "DisplayName": "Yet Another HUD",
   "Author": "James; based on Zeibach and Koteq (MIT)",
-  "Version": "0.6.6",
+  "Version": "0.6.7",
   "ManagerVersion": "0.32.4.0",
   "LoadAfter": ["DVCustomCarLoader", "DVSignals", "AITraffic", "DoubleTrack", "DadsRouteManager"],
   "AssemblyName": "DadsRouteHUD.dll",

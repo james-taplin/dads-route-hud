@@ -1,12 +1,12 @@
 # Licence verification and distribution notes
 
-Verified 19 October 2026 for Dad's Route HUD 0.2.0.
+Verified 19 October 2026 for Yet Another HUD 0.2.0.
 
 ## Permission for this source base
 
 **Yes: the source revisions used by this fork carry the MIT licence.** MIT permits copying, modification, merging, publication, redistribution, sublicensing and sale. Forking this source and retaining existing implementation is permitted; reimplementing its features from scratch is not a licence requirement. Include the original copyright and permission notice in copies or substantial portions, including binary distributions. Retain the full licence and disclaimer as supplied. MIT does not require publishing your modifications' source code or obtaining another permission for these licensed acts.
 
-Dad's Route HUD, including its fork additions, is distributed under the MIT terms in the root LICENSE. The original copyright notice is preserved; acknowledging James's fork does not replace upstream attribution. CREDITS.md is ready for inclusion with a download or adaptation into a mod-page credit section.
+Yet Another HUD, including its fork additions, is distributed under the MIT terms in the root LICENSE. The original copyright notice is preserved; acknowledging James's fork does not replace upstream attribution. CREDITS.md is ready for inclusion with a download or adaptation into a mod-page credit section.
 
 ## Exact evidence
 

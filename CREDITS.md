@@ -6,11 +6,11 @@
 **Unity Mod Manager and Harmony contributors** / *mod loading and patching infrastructure.*\
 \
 **AND:**\
-**James Taplin / JimTaplin** / *Dad’s Route HUD fork, design direction, feature development, integration and in-game testing;*\
+**James Taplin / JimTaplin** / *Yet Another HUD fork, design direction, feature development, integration and in-game testing;*\
 **Codex** / *coding assistance, native API investigation, performance diagnostics, regression checks and release tooling.*\
 \
 The original MIT licences, copyright notices and third-party notices are included.\
-Dad’s Route HUD and its fork additions are released under MIT. QuantitiesNet\
+Yet Another HUD and its fork additions are released under MIT. QuantitiesNet\
 retains its own MIT copyright and licence notice. Reuse the MIT-covered code\
 under those terms, keeping the supplied notices.\
 \

@@ -1,5 +1,9 @@
 # Development status
 
+## 0.6.7 rename
+
+Public name is Yet Another HUD (info.json DisplayName, log line, README, CREDITS, THIRD_PARTY_NOTICES, docs, GitHub release/description). Kept for compatibility: mod Id and assembly `DadsRouteHUD`, install folder, package file names, repo name `dads-route-hud`, behaviour-root GameObject name, and "Dad's Route Manager"/"Dad's Driving HUD", which are separate mods. Display-only; no behaviour change.
+
 ## 0.6.6 signal wording candidate
 
 Read from the installed DVSignals `signal_bundle` (UnityPy) and decompiled `Signals.Game.dll`. Pack name formats hold a literal backslash-n (`{1}\\n{3}`), `Ps`/`Pp` prefix distant/repeater signals and entry signals are bare numbers; `SignalText.SignalName` handles these. `SignalText.AspectText` words the DEFAULT pack's stop ids from their conditions. `RESERVED_SELF` wording is the least certain. Other packs and AI Traffic's own aspect names get only generic cleanup. Runtime acceptance pending.

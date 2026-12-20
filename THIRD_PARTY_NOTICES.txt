@@ -1,7 +1,7 @@
-Dad's Route HUD — third-party notices
+Yet Another HUD — third-party notices
 
 Public fork: https://github.com/james-taplin/dads-route-hud
-Source imported from the Dad's Route HUD development snapshot,
+Source imported from the Yet Another HUD development snapshot,
 with original MIT history retained and no committed game DLLs.
 
 Heads-up Display for Derail Valley
@@ -35,6 +35,6 @@ fork. No Rinzler DLL/decompiled implementation is distributed. Prior limited
 decompiled inspection was used to compare features, so no formal clean-room
 claim is made.
 
-Dad's Route HUD fork additions are distributed under the MIT terms in LICENSE.
+Yet Another HUD fork additions are distributed under the MIT terms in LICENSE.
 Fork author/design/development direction: James; coding assistance: OpenAI Codex.
 See CREDITS.md and docs/LICENSING.md for attribution and pinned-source verification.

@@ -44,7 +44,7 @@ namespace DvMod.HeadsUpDisplay
             WorldStreamingInit.LoadingFinished += OnLoadingFinished;
             if (AStartGameData.carsAndJobsLoadingFinished && WorldStreamingInit.IsLoaded)
                 OnLoadingFinished();
-            modEntry.Logger.Log("Dad's Route HUD: separate MIT source fork; retained route data and native telemetry.");
+            modEntry.Logger.Log("Yet Another HUD: separate MIT source fork; retained route data and native telemetry.");
             return true;
         }
 
