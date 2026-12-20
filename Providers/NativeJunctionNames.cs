@@ -102,7 +102,7 @@ namespace DvMod.HeadsUpDisplay
             for (var index = 0; index < codes.Length; index++) codes[index] = branches[index].TrimEnd('?');
             for (var index = 0; index < branches.Length; index++)
             {
-                var shared = codes[index].Length > 0 && codes[index] != "…"
+                var shared = codes[index].Length > 0 && codes[index] != "..."
                     && Array.FindAll(codes, code => code == codes[index]).Length > 1;
                 if (originYard.Length == 0 && !shared) continue;
                 string yard, label;
@@ -253,9 +253,9 @@ namespace DvMod.HeadsUpDisplay
             {
                 get
                 {
-                    // Short forms for the driving list: "…" while mapping, "?" when no station
+                    // Short forms for the driving list: "..." while mapping, "?" when no station
                     // is reachable, and a trailing "?" when a nearer one may be unmapped.
-                    if (!Complete) return "…";
+                    if (!Complete) return "...";
                     if (destination.Length == 0) return "?";
                     return partial ? destination + "?" : destination;
                 }

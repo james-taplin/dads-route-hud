@@ -1,5 +1,9 @@
 # Development status
 
+## 0.6.5 readable route list candidate
+
+Branch `codex/0.6.4-update-heap`. Display-only rewrite of route list rows, requested by James after reviewing a mockup. Switch labels are now `Switch to X` plus a `\n`-separated second line (`other way ^ Y`); RouteListText splits on the newline and the inspector flattens it. Trailing text is `set against you`. New pure `Route/SignalText.cs` (AspectText, SignalName) is applied in OptionalSignalTelemetry. `RouteListText.IsHiddenRow` (yard structure, Off/inactive signals, Sign pole/Accessory rows) replaces IsHiddenTrack in the list and map filters; catalogue and inspector keep every observation. Palette: station track white, unnamed track #8FA3B5, speed #7CC4FF, grade #D9B38C (`Up`/`Down` words), switch #C9A0FF, against-you #FF7B5C, other direction #6F8296. Unknown: real DVSignals signal names and aspect ids beyond those seen; whether the grade sign is travel-relative; Row text is ASCII only (`-`, `<-`, `->`, `^`, `...`); italics mark second lines, reservation facts, other-direction rows, aspects and unnamed tracks. SignalText caches results so warm signal passes stay at 54,016 bytes. Runtime acceptance pending.
+
 ## 0.6.4 update allocation candidate
 
 Branch `codex/0.6.4-update-heap` starts at 032cbf6. James measured 34.6 KiB/frame estimated for Main.OnUpdate and 12.1 for Overlay.OnGUI on 0.6.3. GUI and scheduling are unchanged. Player.log showed high inclusive time in OptionalSignals. Timing alone cannot establish allocation ownership.

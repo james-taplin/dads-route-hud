@@ -315,7 +315,7 @@ internal static class OptionalSignalsProgram
             "The signal row states the player's own block reservation as you");
         track.Occupied = true;
         Complete(route, 41);
-        Check(OptionalSignalTelemetry.UpcomingSignals[0].Reservation == "Occupied · Reserved by you",
+        Check(OptionalSignalTelemetry.UpcomingSignals[0].Reservation == "Occupied, Reserved by you",
             "Occupancy and ownership read as one short line");
         track.Occupied = false;
         Signals.Game.MultiplayerIntegration.Running = true;
@@ -335,7 +335,7 @@ internal static class OptionalSignalsProgram
         var aiCalls = 0;
         Check(OptionalSignalTelemetry.ClassifySignalReservation(true, true, false, () => { aiCalls++; return true; }, false) == "you" && aiCalls == 0,
             "The AI check that reaches an auto-creating singleton is not called without an existing manager");
-        Check(OptionalSignalTelemetry.ReservationText(false, new[] { "you", "AI", "you" }) == "Reserved by you · AI reserved"
+        Check(OptionalSignalTelemetry.ReservationText(false, new[] { "you", "AI", "you" }) == "Reserved by you, AI reserved"
             && OptionalSignalTelemetry.ReservationText(true, Array.Empty<string>()) == "Occupied"
             && OptionalSignalTelemetry.ReservationText(false, new[] { "" }) == "Reserved",
             "Reservation text is short, de-duplicated and never invents an owner");

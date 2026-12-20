@@ -20,6 +20,7 @@
     <Compile Include="../Route/RouteTurn.cs" Link="RouteTurn.cs" />
     <Compile Include="../Route/RouteNaming.cs" Link="RouteNaming.cs" />
     <Compile Include="../Route/RouteListText.cs" Link="RouteListText.cs" />
+    <Compile Include="../Route/SignalText.cs" Link="SignalText.cs" />
     <Compile Include="RouteCoreProgram.cs" />
     <Compile Include="../Route/RouteSpeed.cs" />
     <Compile Include="../Route/RouteTraffic.cs" />

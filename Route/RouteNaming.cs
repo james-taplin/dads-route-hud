@@ -48,7 +48,7 @@ namespace DvMod.HeadsUpDisplay
         }
 
         /// <summary>
-        /// Describes a yard track as "Goods Factory · B yard, track 5, loading". Missing parts are
+        /// Describes a yard track as "Goods Factory - B yard, track 5, loading". Missing parts are
         /// left out instead of padded. With no identifying part at all the caller's fallback name
         /// is used, and failing that the track is reported as unnamed rather than blank.
         /// </summary>
@@ -72,7 +72,7 @@ namespace DvMod.HeadsUpDisplay
                 return FallbackTrackName(fallback);
             }
             if (head.Length == 0) return Capitalise(detail.ToString());
-            return detail.Length == 0 ? head : head + " · " + detail;
+            return detail.Length == 0 ? head : head + " - " + detail;
         }
 
         /// <summary>
@@ -116,7 +116,7 @@ namespace DvMod.HeadsUpDisplay
 
         /// <summary>
         /// Names a switch for the driving list with every way it can go, the set one marked:
-        /// "Switch → MF (set) / ↑ HB". The station the switch belongs to and the full wording go
+        /// "Switch -> MF (set) / ^ HB". The station the switch belongs to and the full wording go
         /// to <paramref name="detail"/> for the inspector. Each arrow comes from travel-relative
         /// geometry, never branch order; a missing direction gets no arrow rather than an
         /// invented one. Destinations are station codes as printed on the game's signs.
@@ -131,24 +131,26 @@ namespace DvMod.HeadsUpDisplay
             {
                 detail = where + "; trailing, " + (setForRoute ? "set for your route" : "set against you")
                     + "; onward " + DirectedDestination(turn, onwardDestination);
-                return "Trailing switch · " + (setForRoute ? "set for you" : "SET AGAINST YOU");
+                return "Trailing switch - " + (setForRoute ? "set for you" : "set against you");
             }
             var text = new StringBuilder(where);
             var known = selectedBranch >= 0 && selectedBranch < branchDestinations.Length;
             if (known)
             {
-                var label = new StringBuilder("Switch ");
-                label.Append(Choice(turn, branchDestinations[selectedBranch])).Append(" (set)");
+                // The first line is the road the points are set for; the row's arrow comes from
+                // the marker. Other roads go on a second line with their own arrows.
+                var others = new StringBuilder();
                 text.Append("; set ").Append(DirectedDestination(turn, branchDestinations[selectedBranch]));
                 for (var branch = 0; branch < branchDestinations.Length; branch++)
                 {
                     if (branch == selectedBranch) continue;
                     var branchTurn = BranchTurn(branchTurns, branch);
                     text.Append("; not set ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
-                    label.Append(" / ").Append(Choice(branchTurn, branchDestinations[branch]));
+                    others.Append(others.Length == 0 ? "" : " / ").Append(Choice(branchTurn, branchDestinations[branch]));
                 }
                 detail = text.ToString();
-                return label.ToString();
+                var first = "Switch to " + Destination(branchDestinations[selectedBranch]);
+                return others.Length == 0 ? first : first + "\nother way " + others;
             }
             var choices = new StringBuilder();
             text.Append("; selected branch unavailable");
@@ -156,10 +158,10 @@ namespace DvMod.HeadsUpDisplay
             {
                 var branchTurn = BranchTurn(branchTurns, branch);
                 text.Append("; ").Append(DirectedDestination(branchTurn, branchDestinations[branch]));
-                choices.Append(choices.Length == 0 ? " " : " / ").Append(Choice(branchTurn, branchDestinations[branch]));
+                choices.Append(choices.Length == 0 ? "" : " / ").Append(Choice(branchTurn, branchDestinations[branch]));
             }
             detail = text.ToString();
-            return "Switch" + choices + " (setting unknown)";
+            return choices.Length == 0 ? "Switch - setting unknown" : "Switch - setting unknown\nroads " + choices;
         }
 
         private static RouteTurnDirection BranchTurn(RouteTurnDirection[]? turns, int branch) =>
@@ -181,7 +183,7 @@ namespace DvMod.HeadsUpDisplay
         }
 
         /// <summary>
-        /// Describes a switch as "Goods Factory switch · branch 2 of 3". Branch numbers are
+        /// Describes a switch as "Goods Factory switch - branch 2 of 3". Branch numbers are
         /// reported only when the game supplied a usable count.
         /// </summary>
         public static string SwitchName(string? stationName, string? fallback, int selectedBranch, int branchCount)
@@ -190,7 +192,7 @@ namespace DvMod.HeadsUpDisplay
             var head = (station.Length > 0 ? station + " switch" : Trim(fallback));
             if (head.Length == 0) head = "Switch";
             if (branchCount <= 0 || selectedBranch < 0 || selectedBranch >= branchCount) return head;
-            return head + " · branch " + (selectedBranch + 1).ToString(CultureInfo.InvariantCulture)
+            return head + " - branch " + (selectedBranch + 1).ToString(CultureInfo.InvariantCulture)
                 + " of " + branchCount.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -204,10 +206,11 @@ namespace DvMod.HeadsUpDisplay
         {
             var text = SwitchName(stationName, fallback, trailing ? -1 : selectedBranch, branchCount);
             if (trailing)
-                return text + " · trailing, " + (setForRoute ? "set for your route" : "set against you");
+                return text + " - trailing, " + (setForRoute ? "set for your route" : "set against you");
             var word = RouteTurn.Word(turn);
             return word.Length == 0 ? text : text + ", " + word;
         }
+
 
         /// <summary>Signed grade, such as "+1.3 %" or "-1.4 %", or "level" at zero.</summary>
         public static string GradeText(double percent)

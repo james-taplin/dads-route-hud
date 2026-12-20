@@ -306,18 +306,18 @@ namespace DvMod.HeadsUpDisplay
             var filtered = 0;
             foreach (var item in route.Events)
             {
-                if (!RouteListText.IsUpcoming(item) || RouteListText.IsHiddenTrack(item)) continue;
+                if (!RouteListText.IsUpcoming(item) || RouteListText.IsHiddenRow(item)) continue;
                 if (RouteMonitor.IsVisible(item)) visible.Add(item);
                 else if (!item.AppliesToTravel && !layout.showOpposite) opposingHidden++;
                 else filtered++;
             }
-            eventHeading = $"Track events · {visible.Count}";
+            eventHeading = $"Track events - {visible.Count}";
             eventFooter[0] = $"Mapped {RouteMonitor.EventDistance(route.ReachedDistance)} / {RouteMonitor.EventDistance(route.RequestedDistance)}"
-                + " · " + RouteListText.Termination(route.Termination)
-                + (route.IsCollecting && route.Termination != RouteWalkTermination.InProgress ? " · refreshing" : "");
-            eventFooter[1] = visible.Count + " events · scroll for all"
-                + (opposingHidden > 0 ? " · " + opposingHidden + " opposing hidden" : "")
-                + (filtered > 0 ? " · " + filtered + " filtered" : "");
+                + " - " + RouteListText.Termination(route.Termination)
+                + (route.IsCollecting && route.Termination != RouteWalkTermination.InProgress ? " - refreshing" : "");
+            eventFooter[1] = visible.Count + " events - scroll for all"
+                + (opposingHidden > 0 ? " - " + opposingHidden + " opposing hidden" : "")
+                + (filtered > 0 ? " - " + filtered + " filtered" : "");
             var warning = RouteListText.CoverageWarning(route.EventCoverage);
             var signalWarning = RouteListText.SignalCoverageWarning(route.SignalCoverage);
             // All collection messages paint over a fixed footer; none participate in list layout.

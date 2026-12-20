@@ -147,7 +147,7 @@ namespace DvMod.HeadsUpDisplay
                 Text(new Rect(area.x, y, width, line), fullTitle, Styles.noWrap); y += line;
                 DrawMap(new Rect(area.x, y, width, profileHeight + BoardLanes * line), overviewBoards, 0, fullRange); y += profileHeight + BoardLanes * line;
                 DrawAxis(new Rect(area.x, y, width, line), fullAxis); y += line;
-                Text(new Rect(area.x, y, width, line), "S signal · ←/↑/→ points · % grade · T track · green YOU · orange other cars", Styles.noWrap); y += line;
+                Text(new Rect(area.x, y, width, line), "S signal, </^/> points, % grade, T track, green YOU, orange other cars", Styles.noWrap); y += line;
                 Text(new Rect(area.x, y, width, line), trafficLegend, Styles.noWrap); y += line;
             }
             if (showNear)
@@ -182,7 +182,7 @@ namespace DvMod.HeadsUpDisplay
 
         public static bool IsVisible(RouteEvent item)
         {
-            if (RouteListText.IsHiddenTrack(item)) return false;
+            if (RouteListText.IsHiddenRow(item)) return false;
             var s = Main.settings.layoutSettings;
             if (!s.showOpposite && !item.AppliesToTravel) return false;
             if (item.OtherBranch && !s.showOtherBranchLimits) return false;
@@ -551,7 +551,7 @@ namespace DvMod.HeadsUpDisplay
         }
 
         private static void Text(Rect rect, string value, GUIStyle style) => GUI.Label(rect, Plain(value), style);
-        private static string Plain(string? value) => (value ?? "").Replace('<', '‹').Replace('>', '›').Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+        private static string Plain(string? value) => RouteListText.Escape(value ?? "");
         private static string Km(double distance) => Main.settings.trackInfoSettings.distanceUnits == Settings.TrackInfoSettings.EventDistanceUnits.mi
             ? (distance / 1609.344).ToString("0.##", CultureInfo.InvariantCulture) + " mi"
             : Main.settings.trackInfoSettings.distanceUnits == Settings.TrackInfoSettings.EventDistanceUnits.ft
@@ -561,15 +561,15 @@ namespace DvMod.HeadsUpDisplay
         public static string EventDistance(double distance) => Metres(distance);
         private static string Friendly(string value) => string.Concat(value.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()));
         private static string EventToken(RouteEvent item) => item.Kind == RouteEventKind.Signal ? "S" : item.Kind == RouteEventKind.Speed ? item.SpeedLimitKph.HasValue ? "V" : "V?"
-            : item.Kind == RouteEventKind.Junction ? item.Marker == RouteTurn.LeftMarker ? "←" : item.Marker == RouteTurn.RightMarker ? "→"
-                : item.Marker == RouteTurn.AheadMarker ? "↑" : "J"
+            : item.Kind == RouteEventKind.Junction ? item.Marker == RouteTurn.LeftMarker ? "<" : item.Marker == RouteTurn.RightMarker ? ">"
+                : item.Marker == RouteTurn.AheadMarker ? "^" : "J"
             : item.Kind == RouteEventKind.Grade ? "%" : item.Kind == RouteEventKind.Track ? "T" : "?";
         public static Color EventColor(RouteEvent observation)
         {
-            if (observation.Kind == RouteEventKind.Junction) return new Color(0.84f, 0.69f, 1);
-            if (observation.Kind == RouteEventKind.Track) return new Color(0.49f, 0.87f, 0.91f);
-            if (observation.Kind == RouteEventKind.Grade) return new Color(0.62f, 0.86f, 0.59f);
-            if (observation.Kind == RouteEventKind.Speed) return new Color(1, 0.82f, 0.4f);
+            if (observation.Kind == RouteEventKind.Junction) return new Color(0.79f, 0.63f, 1);
+            if (observation.Kind == RouteEventKind.Track) return new Color(0.56f, 0.64f, 0.71f);
+            if (observation.Kind == RouteEventKind.Grade) return new Color(0.85f, 0.70f, 0.55f);
+            if (observation.Kind == RouteEventKind.Speed) return new Color(0.49f, 0.77f, 1);
             var hex = observation.ColorHex.StartsWith("#", StringComparison.Ordinal) ? observation.ColorHex : "#" + observation.ColorHex;
             return ColorUtility.TryParseHtmlString(hex, out var color) ? color : new Color(0.32f, 0.46f, 0.55f);
         }

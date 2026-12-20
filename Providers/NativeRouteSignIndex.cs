@@ -608,7 +608,7 @@ namespace DvMod.HeadsUpDisplay
             var evidence = source.Captured ? "Captured native placement" : "Native recipe matched to observed sign";
             if (parts.Length == 0)
                 result.Add(new NativeRouteSign(identity + ":pole", span, source.Forward, RouteEventKind.OtherSign,
-                    "Sign pole · no parameters retained", evidence));
+                    "Sign pole - no parameters retained", evidence));
             for (var index = 0; index < parts.Length; index++)
             {
                 var part = parts[index];
@@ -616,7 +616,7 @@ namespace DvMod.HeadsUpDisplay
                 var kind = type.StartsWith("SpeedLimit", StringComparison.Ordinal) ? RouteEventKind.Speed
                     : type.StartsWith("Grade", StringComparison.Ordinal) ? RouteEventKind.Grade : RouteEventKind.OtherSign;
                 var label = RouteNaming.Words(type)
-                    + (string.IsNullOrWhiteSpace(part.signText) ? "" : " · " + part.signText);
+                    + (string.IsNullOrWhiteSpace(part.signText) ? "" : " - " + part.signText);
                 double? speed = null, alternate = null;
                 if (kind == RouteEventKind.Speed) RouteSpeed.ReadNative(type, part.signText ?? "", out speed, out alternate);
                 if (speed.HasValue)
@@ -634,7 +634,7 @@ namespace DvMod.HeadsUpDisplay
                 {
                     var item = part.accessories[accessory];
                     result.Add(new NativeRouteSign(identity + ":part:" + index + ":accessory:" + accessory, span, source.Forward,
-                        RouteEventKind.OtherSign, "Accessory · " + (item != null ? RouteNaming.Words(item.name) : "unavailable"), fact));
+                        RouteEventKind.OtherSign, "Accessory - " + (item != null ? RouteNaming.Words(item.name) : "unavailable"), fact));
                 }
             }
         }

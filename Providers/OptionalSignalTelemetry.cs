@@ -285,12 +285,12 @@ namespace DvMod.HeadsUpDisplay
         private static IEnumerable<int> ReadSignal(object controller, object signal, double distance, string sourceId, bool facingTravel, ReadPass result)
         {
             var aspect = Read(signal, "CurrentAspect");
-            var name = Enrich(aiSignalName, signal) ?? Read(signal, "Name") as string ?? "Signal";
+            var name = SignalText.SignalName(Enrich(aiSignalName, signal) ?? Read(signal, "Name") as string);
             var aspectId = Read(aspect, "Id") as string ?? "Off";
             var stop = Read(aspect, "DisallowPassing") is true;
             Color? firstLamp = null;
             var yellow = !stop && HasYellowAspectLamp(aspect, ref firstLamp);
-            var label = yellow ? YellowAspectLabel(aspectId) : Enrich(aiAspectName, signal) ?? aspectId;
+            var label = yellow ? YellowAspectLabel(aspectId) : SignalText.AspectText(Enrich(aiAspectName, signal) ?? aspectId);
             var nativeColor = stop ? "#FF4444" : yellow ? "#FFD700" : null;
             var color = nativeColor ?? Enrich(aiAspectColor, signal)
                 ?? (firstLamp.HasValue ? "#" + ColorUtility.ToHtmlStringRGB(firstLamp.Value) : aspect == null ? "#AAAAAA" : "#FFFFFF");
@@ -342,7 +342,7 @@ namespace DvMod.HeadsUpDisplay
         private static string SingleReservation(bool occupied, string? owner)
         {
             if (owner == null) return occupied ? OccupiedText : "";
-            return occupied ? OccupiedText + " · " + Phrase(owner) : Phrase(owner);
+            return occupied ? OccupiedText + ", " + Phrase(owner) : Phrase(owner);
         }
 
         private static string Phrase(string owner)
@@ -356,7 +356,7 @@ namespace DvMod.HeadsUpDisplay
             }
         }
 
-        /// <summary>Short list text: "Occupied", "Reserved by you", "AI reserved", "Occupied · AI reserved".</summary>
+        /// <summary>Short list text: "Occupied", "Reserved by you", "AI reserved", "Occupied, AI reserved".</summary>
         internal static string ReservationText(bool occupied, IReadOnlyList<string> owners)
         {
             if (owners.Count <= 1) return SingleReservation(occupied, owners.Count == 0 ? null : owners[0]);
@@ -365,7 +365,7 @@ namespace DvMod.HeadsUpDisplay
             var named = owners.Where(owner => owner.Length > 0).Distinct().ToList();
             if (named.Count > 0) parts.AddRange(named.Select(Phrase));
             else if (owners.Count > 0) parts.Add(Phrase(OwnerUnknown));
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
 
         private static readonly string[] knownOwners = { OwnerAI, OwnerYou, OwnerPlayer };
@@ -537,9 +537,9 @@ namespace DvMod.HeadsUpDisplay
             "NEXT_RESTRICTED" => "Expect restricted",
             "RESTRICTED" => "Restricted",
             "RESTRICTED_ENTRY" => "Restricted entry",
-            "RESTRICTED_NEXT_STOP" => "Restricted · expect stop",
-            "RESTRICTED_NEXT_RESTRICTED" => "Restricted · expect restricted",
-            _ => aspectId
+            "RESTRICTED_NEXT_STOP" => "Restricted, expect stop",
+            "RESTRICTED_NEXT_RESTRICTED" => "Restricted, expect restricted",
+            _ => SignalText.AspectText(aspectId)
         };
         private static object? Read(object? target, string name)
         {

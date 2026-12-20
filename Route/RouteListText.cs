@@ -19,32 +19,64 @@ namespace DvMod.HeadsUpDisplay
 
         public static bool IsUpcoming(RouteEvent item) => item.Kind != RouteEventKind.Track || item.Distance > 0;
 
+        /// <summary>A signal with no lit aspect carries no instruction for the driver.</summary>
+        public static bool IsInactiveSignal(RouteEvent item) => item.Kind == RouteEventKind.Signal
+            && (item.Aspect.Trim().Equals("off", StringComparison.OrdinalIgnoreCase)
+                || item.Aspect.Trim().Equals("inactive", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Sign poles and their accessories have no reading; the inspector keeps them.</summary>
+        public static bool IsAuxiliarySign(RouteEvent item) => item.Kind == RouteEventKind.OtherSign
+            && (item.Label.StartsWith("Sign pole", StringComparison.OrdinalIgnoreCase)
+                || item.Label.StartsWith("Accessory", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Rows left out of the driving list and map; the captured catalogue keeps them.</summary>
+        public static bool IsHiddenRow(RouteEvent item) => IsHiddenTrack(item) || IsInactiveSignal(item) || IsAuxiliarySign(item);
+
+        private const string AgainstSuffix = " - set against you";
+        private const string OtherSecondLine = "#8E78B0";
+        private const string DimColor = "#6F8296";
+
         /// <summary>
-        /// One short bold line per row: "40 km/h", "-1.4 %", "1074 · Clear",
-        /// "Switch → MF (set) / ↑ HB". A track or signal adds one short state line such as
-        /// "Occupied · Reserved by you". Provenance and long wording stay in the inspector.
+        /// One short bold line per row: "40 km/h", "Down -1.4 %", "1074 - Clear", "<- Switch to MF".
+        /// A switch adds an italic second line naming the other roads; a track or signal adds one
+        /// italic state line such as "Occupied, Reserved by you". Text is plain ASCII. Provenance
+        /// and long wording stay in the inspector.
         /// </summary>
         public static string Description(RouteEvent item)
         {
             var label = ShortLabel(item);
-            var text = Plain(label);
-            if (item.Kind == RouteEventKind.Signal)
+            var second = "";
+            var lineBreak = label.IndexOf('\n');
+            if (lineBreak >= 0) { second = label.Substring(lineBreak + 1); label = label.Substring(0, lineBreak); }
+            var text = Escape(label);
+            var aspect = item.Kind == RouteEventKind.Signal && !string.IsNullOrWhiteSpace(item.Aspect) ? Escape(item.Aspect) : "";
+            if (item.Kind == RouteEventKind.Grade)
             {
-                if (!string.IsNullOrWhiteSpace(item.Aspect)) text += " · " + Plain(item.Aspect);
+                if (text.StartsWith("+", StringComparison.Ordinal)) text = "Up " + text;
+                else if (text.StartsWith("-", StringComparison.Ordinal)) text = "Down " + text;
             }
-            if (item.Kind != RouteEventKind.Junction || (!label.Contains("←") && !label.Contains("→") && !label.Contains("↑")))
+            if (item.Kind != RouteEventKind.Junction || (!label.Contains("<-") && !label.Contains("->") && !label.Contains("^")))
             {
-                if (item.Marker == RouteTurn.LeftMarker) text = "← " + text;
-                else if (item.Marker == RouteTurn.RightMarker) text = "→ " + text;
-                else if (item.Marker == RouteTurn.AheadMarker) text = "↑ " + text;
+                if (item.Marker == RouteTurn.LeftMarker) text = "<- " + text;
+                else if (item.Marker == RouteTurn.RightMarker) text = "-> " + text;
+                else if (item.Marker == RouteTurn.AheadMarker) text = "^ " + text;
             }
-            text = "<color=" + KindColor(item) + "><b>" + text + "</b></color>";
-            if (!item.AppliesToTravel) text += " <color=#BFC6CE>(opposite)</color>";
+            var color = item.Kind == RouteEventKind.Signal || item.AppliesToTravel ? KindColor(item) : DimColor;
+            // A track without a station code is structure, not a place: italic marks it apart from white station tracks.
+            var structure = item.Kind == RouteEventKind.Track && !item.NamedTrack;
+            if (item.Kind == RouteEventKind.Junction && text.EndsWith(AgainstSuffix, StringComparison.Ordinal))
+                text = "<color=" + color + "><b>" + text.Substring(0, text.Length - AgainstSuffix.Length)
+                    + "</b></color><color=#FF7B5C><b>" + AgainstSuffix + "</b></color>";
+            else if (aspect.Length > 0)
+                text = "<color=" + color + "><b>" + text + " - <i>" + aspect + "</i></b></color>";
+            else text = "<color=" + color + ">" + (structure ? "<b><i>" + text + "</i></b>" : "<b>" + text + "</b>") + "</color>";
+            if (!item.AppliesToTravel) text += "<color=" + DimColor + "><i> - other direction</i></color>";
+            if (second.Length > 0) text += "\n<color=" + OtherSecondLine + "><i>" + Escape(second) + "</i></color>";
             // A track's or signal's Fact is its live occupancy/reservation state. Other kinds
             // keep provenance there, which belongs to the inspector rather than the driving list.
             if ((item.Kind == RouteEventKind.Signal || item.Kind == RouteEventKind.Track)
                 && !string.IsNullOrWhiteSpace(item.Fact))
-                text += "\n<color=#FFBD59>" + Plain(item.Fact) + "</color>";
+                text += "\n<color=#FFBD59><i>" + Escape(item.Fact) + "</i></color>";
             return text;
         }
 
@@ -53,7 +85,7 @@ namespace DvMod.HeadsUpDisplay
             if (item.Kind != RouteEventKind.Speed || !item.SpeedLimitKph.HasValue || !item.AppliesToTravel)
                 return Description(item);
             // Preserve the exact measured glyphs; only colour tags change with speed.
-            var text = Plain(ShortLabel(item));
+            var text = Escape(ShortLabel(item));
             var primary = RouteSpeed.Number(item.SpeedLimitKph.Value);
             var secondary = item.AlternateSpeedLimitKph.HasValue ? "/" + RouteSpeed.Number(item.AlternateSpeedLimitKph.Value) : "";
             var reading = primary + secondary;
@@ -63,12 +95,15 @@ namespace DvMod.HeadsUpDisplay
             if (secondary.Length > 0)
                 coloured += "/<color=" + RouteSpeed.ColorHex(RouteSpeed.Compare(speedKph, item.AlternateSpeedLimitKph))
                     + ">" + secondary.Substring(1) + "</color>";
-            return "<b>" + text.Substring(0, at) + coloured + text.Substring(at + reading.Length) + "</b>";
+            var before = text.Substring(0, at);
+            var after = text.Substring(at + reading.Length);
+            return "<b>" + (before.Length > 0 ? "<color=" + SpeedBase + ">" + before + "</color>" : "") + coloured
+                + (after.Length > 0 ? "<color=" + SpeedBase + ">" + after + "</color>" : "") + "</b>";
         }
 
         /// <summary>The row's main words with no kind prefix: "40 km/h", "-1.4 %", "level",
-        /// "S66 · Hp 1". A native board with no usable number keeps its own name, such as
-        /// "Speed limit dual · 4/6", because that name is what identifies it.</summary>
+        /// "S66 - Hp 1". A native board with no usable number keeps its own name, such as
+        /// "Speed limit dual - 4/6", because that name is what identifies it.</summary>
         public static string ShortLabel(RouteEvent item)
         {
             var label = item.Label;
@@ -96,7 +131,7 @@ namespace DvMod.HeadsUpDisplay
         {
             return coverage.IndexOf("partial", StringComparison.OrdinalIgnoreCase) >= 0
                 || coverage.IndexOf("unavailable", StringComparison.OrdinalIgnoreCase) >= 0
-                ? "Sign coverage incomplete · speed limits or grades may be missing" : "";
+                ? "Sign coverage incomplete - speed limits or grades may be missing" : "";
         }
 
         public static string SignalCoverageWarning(string coverage)
@@ -132,25 +167,41 @@ namespace DvMod.HeadsUpDisplay
         private static string Unprefix(string value, string prefix)
         {
             if (!value.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase)) return value;
-            var rest = value.Substring(prefix.Length).TrimStart(' ', '·', ':');
+            var rest = value.Substring(prefix.Length).TrimStart(' ', '\u00B7', ':');
             return rest.Length > 0 ? rest : value;
         }
+
+        private const string SpeedBase = "#7CC4FF";
 
         private static string KindColor(RouteEvent item)
         {
             switch (item.Kind)
             {
-                case RouteEventKind.Track: return item.NamedTrack ? "#FFFFFF" : "#7EDDE8";
-                case RouteEventKind.Speed: return "#FFD166";
-                case RouteEventKind.Grade: return "#9DDB96";
-                case RouteEventKind.Junction: return "#D7B1FF";
+                case RouteEventKind.Track: return item.NamedTrack ? "#FFFFFF" : "#8FA3B5";
+                case RouteEventKind.Speed: return SpeedBase;
+                case RouteEventKind.Grade: return "#D9B38C";
+                case RouteEventKind.Junction: return "#C9A0FF";
                 case RouteEventKind.Signal: return AspectColor(item.ColorHex);
-                default: return "#E0E5EB";
+                default: return "#9AA5B1";
             }
         }
 
-        private static string Plain(string value) => value.Replace('<', '‹').Replace('>', '›')
-            .Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+        /// <summary>
+        /// Keeps native text from becoming rich-text markup: "&lt;" becomes "[" and "&gt;" becomes "]",
+        /// except the "&lt;-" and "-&gt;" arrows this mod writes, which are not tags. Newlines flatten.
+        /// </summary>
+        internal static string Escape(string value)
+        {
+            var result = new System.Text.StringBuilder(value.Length);
+            for (var index = 0; index < value.Length; index++)
+            {
+                var c = value[index];
+                if (c == '<') result.Append(index + 1 < value.Length && value[index + 1] == '-' ? '<' : '[');
+                else if (c == '>') result.Append(index > 0 && value[index - 1] == '-' ? '>' : ']');
+                else result.Append(c == '\r' || c == '\n' || c == '\t' ? ' ' : c);
+            }
+            return result.ToString();
+        }
 
         private static string AspectColor(string value)
         {

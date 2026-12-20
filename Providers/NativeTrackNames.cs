@@ -13,7 +13,7 @@ namespace DvMod.HeadsUpDisplay
         public static void Reset() => stationNames.Clear();
 
         /// <summary>
-        /// Names a yard track by its station code and sign code, "GF · C3LP", as printed on the
+        /// Names a yard track by its station code and sign code, "GF - C3LP", as printed on the
         /// game's own track signs. The full identifier is available separately. Generic tracks
         /// use the native object name.
         /// </summary>
@@ -45,7 +45,7 @@ namespace DvMod.HeadsUpDisplay
                 name = RouteNaming.TrackNameFromParts(yard, id.SignIDSubYardPart, id.SignIDTrackPart, StationName(yard), track.name);
                 return;
             }
-            name = yard + " · " + trackCode;
+            name = yard + " - " + trackCode;
             named = true;
         }
 

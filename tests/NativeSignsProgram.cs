@@ -391,7 +391,7 @@ internal static class NativeSignsProgram
         accessories[0] = new GameObject("After");
         Time.realtimeSinceStartup += 6; FinishMaintenance(1);
         var after = ReadTrack(track);
-        Check(before.Count == 2 && after.Count == 2 && after.Any(entry => entry.Label == "Accessory · After"),
+        Check(before.Count == 2 && after.Count == 2 && after.Any(entry => entry.Label == "Accessory - After"),
             "Content snapshots detect edits inside an existing accessory array instead of comparing the same mutable reference");
         Check(before.Select(entry => entry.SourceId).SequenceEqual(after.Select(entry => entry.SourceId)),
             "Native accessory edits preserve every part and accessory source identifier");
@@ -525,7 +525,7 @@ internal static class NativeSignsProgram
         Check(entries.First().Fact.Contains("raw text: 8") && entries.First().Fact.Contains("prefab: SpeedPrefab"), "Raw text and prefab evidence are retained");
         var prefix = "native-sign:" + root.GetInstanceID();
         Check(entries.Select(s => s.SourceId).Distinct().Count() == 4 && entries.All(s => s.SourceId.StartsWith(prefix)), "Part and accessory source identities remain distinct under exact root identity");
-        Check(entries.Any(s => s.Label == "Accessory · unavailable"), "Missing accessory is represented instead of dropped");
+        Check(entries.Any(s => s.Label == "Accessory - unavailable"), "Missing accessory is represented instead of dropped");
         Check(a.Subscribers == 1, "First track subscribes to native geometry invalidation once");
         Check(ReferenceEquals(entries, ReadTrack(a)) && a.Subscribers == 1, "Repeated reads reuse immutable cache without duplicate subscription");
         var aProjectionReads = a.ProjectionReads;

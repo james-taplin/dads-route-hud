@@ -53,6 +53,18 @@ The walker has no old 100-track, 64-signal or presentation-row completion cap. W
 
 The collector reads native geometry and sign metadata without adding sign colliders or forcing scene streaming. Native placement capture preserves exact source identity. Late enablement validates native sign recipes against observed signs, with unmatched/ambiguous data reported explicitly. See [native sign association](docs/NATIVE_SIGN_ASSOCIATION.md).
 
+## 0.6.5 — readable route list
+
+- Switches name the road they are set for, such as `<- Switch to MF`, with the other roads on a dim
+  italic second line (`other way ^ HB`). A trailing switch set against you is the only coral text.
+- Speed limits are sky blue (the live over/under colours on the numbers are unchanged), grades
+  sand (`Up +1.4 %`, `Down -1.4 %`), unnamed track slate italic and other-direction rows dim with `· other direction`.
+  Red, yellow and green now belong to signals alone. Station tracks stay white.
+- Signal aspects read as words (`Expect stop`, `Clear`) and names lose clone suffixes and
+  underscore codes. Signals that are off or inactive, bare sign poles and accessories no longer
+  appear in the list or on the map. The inspector still has them. Row text is plain ASCII: `-` separators
+  and `<-`, `->`, `^` instead of arrows and dots.
+
 ## 0.6.4 — route updates
 
 Signal checks, traffic positions and route updates reuse more memory. The HUD checks the same tracks and signals at the same intervals. The display and settings are unchanged.

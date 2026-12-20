@@ -166,44 +166,44 @@ internal static class RouteCoreProgram
         Check(RouteListText.IsHiddenTrack(new RouteEvent("y", 10, RouteEventKind.Track, "[Y]_[GF]_[--]"))
             && RouteListText.IsHiddenTrack(new RouteEvent("d", 10, RouteEventKind.Track, "Diverging track"))
             && !RouteListText.IsHiddenTrack(new RouteEvent("t", 10, RouteEventKind.Track, "Through track"))
-            && !RouteListText.IsHiddenTrack(new RouteEvent("n", 10, RouteEventKind.Track, "GF · D1S", namedTrack: true)),
+            && !RouteListText.IsHiddenTrack(new RouteEvent("n", 10, RouteEventKind.Track, "GF - D1S", namedTrack: true)),
             "Only unsigned yard structure and diverging stubs are left out of the list and map");
         Check(!RouteListText.IsUpcoming(new RouteEvent("origin", 0, RouteEventKind.Track, "Current track"))
             && RouteListText.IsUpcoming(new RouteEvent("next", 0.01, RouteEventKind.Track, "Next track"))
             && RouteListText.IsUpcoming(new RouteEvent("signal", 0, RouteEventKind.Signal, "Signal")),
             "The upcoming list skips only track entries at the capture origin");
-        var track = new RouteEvent("track", 0, RouteEventKind.Track, "Goods Factory · B yard, track 5, loading",
+        var track = new RouteEvent("track", 0, RouteEventKind.Track, "Goods Factory - B yard, track 5, loading",
             code: "GF-B-5-L", fact: "AI reserved");
-        Check(RouteListText.Description(track) == "<color=#7EDDE8><b>Goods Factory · B yard, track 5, loading</b></color>\n<color=#FFBD59>AI reserved</color>",
+        Check(RouteListText.Description(track) == "<color=#8FA3B5><b><i>Goods Factory - B yard, track 5, loading</i></b></color>\n<color=#FFBD59><i>AI reserved</i></color>",
             "Station track uses its readable name in bold colour and puts reservation on a separate line");
         var sign = new RouteEvent("sign", 100, RouteEventKind.Speed, "60 km/h", fact: "Native recipe; prefab: long-internal-name");
-        Check(RouteListText.Description(sign) == "<color=#FFD166><b>60 km/h</b></color>" && sign.Fact.Contains("prefab"),
+        Check(RouteListText.Description(sign) == "<color=#7CC4FF><b>60 km/h</b></color>" && sign.Fact.Contains("prefab"),
             "Speed limit is short, bold and coloured; source diagnostics remain in the inspector");
         var signal = new RouteEvent("signal", 200, RouteEventKind.Signal, "<Signal>", "Clear", "00FF00", "Block occupied");
-        Check(RouteListText.Description(signal) == "<color=#00FF00><b>‹Signal› · Clear</b></color>\n<color=#FFBD59>Block occupied</color>",
+        Check(RouteListText.Description(signal) == "<color=#00FF00><b>[Signal] - <i>Clear</i></b></color>\n<color=#FFBD59><i>Block occupied</i></color>",
             "Signal name and aspect are bold with native aspect colour; markup is escaped and facts separated");
         Check(RouteListText.Description(new RouteEvent("bad", 0, RouteEventKind.Signal, "S", colorHex: "red>bad"))
             == "<color=#C0C0C0><b>S</b></color>", "Invalid native colour cannot become GUI markup");
         Check(RouteListText.Description(new RouteEvent("switch", 50, RouteEventKind.Junction, "Switch", marker: ">>>"))
-            == "<color=#D7B1FF><b>→ Switch</b></color>", "Junction has a clear direction cue and bold colour");
+            == "<color=#C9A0FF><b>-> Switch</b></color>", "Junction has a clear direction cue and bold colour");
         Check(RouteListText.Description(new RouteEvent("track", 0, RouteEventKind.Track, "Main line", code: "#Y-#S-917-#T"))
-            == "<color=#7EDDE8><b>Main line</b></color>", "Placeholder source ID stays out of the driving list");
-        var namedTrack = new RouteEvent("named", 10, RouteEventKind.Track, "GF · C3LP", code: "GF-C-3-LP", namedTrack: true);
-        Check(RouteListText.Description(namedTrack) == "<color=#FFFFFF><b>GF · C3LP</b></color>", "A named yard track is white in the list");
-        Check(!RouteListText.SameDescription(namedTrack, new RouteEvent("named", 10, RouteEventKind.Track, "GF · C3LP", code: "GF-C-3-LP")),
+            == "<color=#8FA3B5><b><i>Main line</i></b></color>", "Placeholder source ID stays out of the driving list");
+        var namedTrack = new RouteEvent("named", 10, RouteEventKind.Track, "GF - C3LP", code: "GF-C-3-LP", namedTrack: true);
+        Check(RouteListText.Description(namedTrack) == "<color=#FFFFFF><b>GF - C3LP</b></color>", "A named yard track is white in the list");
+        Check(!RouteListText.SameDescription(namedTrack, new RouteEvent("named", 10, RouteEventKind.Track, "GF - C3LP", code: "GF-C-3-LP")),
             "Named-track colour invalidates the cached row");
-        Check(new RouteEvent("t", 1, RouteEventKind.Junction, "Trailing switch · set for you", trailingSetForRoute: true)
+        Check(new RouteEvent("t", 1, RouteEventKind.Junction, "Trailing switch - set for you", trailingSetForRoute: true)
             .At(5).TrailingSetForRoute, "The trailing-set flag survives moving copies");
         Check(RouteListText.Description(new RouteEvent("signalname", 0, RouteEventKind.Signal, "Signal")) == "<color=#C0C0C0><b>Signal</b></color>",
             "A signal with no name of its own keeps the word Signal rather than an empty row");
         var spanEvents = new[]
         {
             new RouteEvent("t0", 0, RouteEventKind.Track, "Main line"),
-            new RouteEvent("t1", 100, RouteEventKind.Track, "GF · C3LP", namedTrack: true),
+            new RouteEvent("t1", 100, RouteEventKind.Track, "GF - C3LP", namedTrack: true),
             new RouteEvent("s", 150, RouteEventKind.Speed, "30 km/h", speedLimitKph: 30),
-            new RouteEvent("t2", 200, RouteEventKind.Track, "GF · C4LP", namedTrack: true),
+            new RouteEvent("t2", 200, RouteEventKind.Track, "GF - C4LP", namedTrack: true),
             new RouteEvent("t3", 300, RouteEventKind.Track, "Main line"),
-            new RouteEvent("t4", 400, RouteEventKind.Track, "MF · B1L", namedTrack: true)
+            new RouteEvent("t4", 400, RouteEventKind.Track, "MF - B1L", namedTrack: true)
         };
         var spans = new NamedTrackSpans(spanEvents, 450);
         Check(spans.Count == 2 && spans.Start(0) == 100 && spans.End(0) == 300 && spans.Start(1) == 400 && spans.End(1) == 450,
@@ -214,11 +214,26 @@ internal static class RouteCoreProgram
         spans.EdgesBetween(50, 420, edges);
         Check(edges.SequenceEqual(new[] { 100d, 300d, 400d }), "A line segment splits at every named-track edge inside it");
         Check(RouteListText.Description(new RouteEvent("grade", 40, RouteEventKind.Grade, "+1.4 % climbing"))
-            == "<color=#9DDB96><b>+1.4 % climbing</b></color>", "Grade has signed wording with no Grade prefix and a distinct bold colour");
-        Check(RouteListText.Description(new RouteEvent("speed", 20, RouteEventKind.Speed, "Speed limit dual · 4/6"))
-            == "<color=#FFD166><b>Speed limit dual · 4/6</b></color>", "An already named native speed sign gets no duplicate prefix");
+            == "<color=#D9B38C><b>Up +1.4 % climbing</b></color>", "Grade has signed wording with no Grade prefix and a distinct bold colour");
+        Check(RouteListText.Description(new RouteEvent("speed", 20, RouteEventKind.Speed, "Speed limit dual - 4/6"))
+            == "<color=#7CC4FF><b>Speed limit dual - 4/6</b></color>", "An already named native speed sign gets no duplicate prefix");
         Check(RouteListText.Description(new RouteEvent("opposite", 20, RouteEventKind.Grade, "level", appliesToTravel: false))
-            .EndsWith(" <color=#BFC6CE>(opposite)</color>"), "An explicitly shown opposing observation is labelled inline, without an extra line");
+            .EndsWith("<color=#6F8296><i> - other direction</i></color>"), "An explicitly shown opposing observation is labelled inline, without an extra line");
+        Check(RouteListText.Description(new RouteEvent("sw", 20, RouteEventKind.Junction, "Switch to MF\nother way ^ HB", marker: RouteTurn.LeftMarker))
+            == "<color=#C9A0FF><b><- Switch to MF</b></color>\n<color=#8E78B0><i>other way ^ HB</i></color>", "A switch names the set road and puts the others on a dim second line");
+        Check(RouteListText.Description(new RouteEvent("tr", 20, RouteEventKind.Junction, "Trailing switch - set against you"))
+            == "<color=#C9A0FF><b>Trailing switch</b></color><color=#FF7B5C><b> - set against you</b></color>", "Only the against-you phrase is warned about");
+        Check(RouteListText.Description(new RouteEvent("g", 20, RouteEventKind.Grade, "-1.4 %")).Contains("Down -1.4 %"), "Falling grade says Down");
+        Check(RouteListText.IsHiddenRow(new RouteEvent("s", 1, RouteEventKind.Signal, "S1", "Off", "#AAAAAA"))
+            && RouteListText.IsHiddenRow(new RouteEvent("p", 1, RouteEventKind.OtherSign, "Sign pole - no parameters retained"))
+            && RouteListText.IsHiddenRow(new RouteEvent("a", 1, RouteEventKind.OtherSign, "Accessory - Pole"))
+            && !RouteListText.IsHiddenRow(new RouteEvent("c", 1, RouteEventKind.Signal, "S1", "Clear", "#00FF00"))
+            && !RouteListText.IsHiddenRow(new RouteEvent("o", 1, RouteEventKind.OtherSign, "Whistle board")), "Off signals and bare poles leave the list; real boards and lit signals stay");
+        Check(SignalText.AspectText("CLEAR") == "Clear" && SignalText.AspectText("NEXT_STOP") == "Expect stop"
+            && SignalText.AspectText("STOP_DETECTED") == "Stop detected" && SignalText.AspectText("Custom steady") == "Custom steady",
+            "Aspect ids read as plain words; written labels are left alone");
+        Check(SignalText.SignalName("S_66_Hp1(Clone)") == "S 66 Hp1" && SignalText.SignalName("  ") == "Signal" && SignalText.SignalName("1074") == "1074",
+            "Signal names lose clone suffixes and underscore codes");
         Check(RouteListText.CoverageWarning("Observed native signs; coverage partial").Contains("speed limits or grades may be missing")
             && RouteListText.CoverageWarning("Native placement unavailable").Length > 0,
             "Incomplete source coverage warns that apparent gaps can omit speed limits and grades");
@@ -234,14 +249,14 @@ internal static class RouteCoreProgram
                 == RouteListText.SignalCoverageWarning("Optional signals partial (4 diagnostics)"),
             "A known partial sample keeps the same concise warning during its refresh");
         Check(RouteListText.Description(new RouteEvent("switch", 20, RouteEventKind.Junction,
-                "Junction · → towards Sawmill [set]; ← towards Harbour", marker: RouteTurn.RightMarker))
-                .StartsWith("<color=#D7B1FF><b>Junction · → towards Sawmill"),
+                "Junction - -> towards Sawmill [set]; <- towards Harbour", marker: RouteTurn.RightMarker))
+                .StartsWith("<color=#C9A0FF><b>Junction - -> towards Sawmill"),
             "Per-branch arrows have no duplicate selected-turn arrow before the junction name");
         Check(RouteListText.Termination(RouteWalkTermination.EndOfTrack) == "end of selected route"
             && RouteListText.Termination(RouteWalkTermination.LoopClosed) == "route loops here"
             && RouteListText.Termination(RouteWalkTermination.HorizonReached) == "end of captured range",
             "Shorter mapped routes state why mapping ended");
-        var longLabel = "Junction · selected towards " + new string('x', 12000) + " · alternative towards Harbour";
+        var longLabel = "Junction - selected towards " + new string('x', 12000) + " - alternative towards Harbour";
         Check(RouteListText.Description(new RouteEvent("long", 20, RouteEventKind.Junction, longLabel)).Contains(longLabel),
             "Long route descriptions retain their complete text for wrapping");
         Check(RouteListText.SameDescription(sign, new RouteEvent(sign.Id, 90, sign.Kind, sign.Label,
@@ -296,21 +311,21 @@ internal static class RouteCoreProgram
     private static void ReadableNames()
     {
         Check(RouteNaming.TrackNameFromParts("GF", "B", "5L", "Goods Factory", "[Y]_[GF]_[B-5-L]")
-            == "Goods Factory · B yard, track 5, loading", "Yard track reads as plain English");
+            == "Goods Factory - B yard, track 5, loading", "Yard track reads as plain English");
         Check(RouteNaming.TrackNameFromParts("GF", "B", "12SP", "Goods Factory", "x")
-            == "Goods Factory · B yard, track 12, passenger storage", "Two-letter types and multi-digit numbers survive");
+            == "Goods Factory - B yard, track 12, passenger storage", "Two-letter types and multi-digit numbers survive");
         Check(RouteNaming.TrackNameFromParts("", "", "M", "", "[Y]_[]_[--M]") == "Main line",
             "A main line with no yard identity is named, not left blank");
         Check(RouteNaming.TrackNameFromParts("CSW", "", "", "Coal Mine South", "x") == "Coal Mine South",
             "A station with no further parts is just the station");
-        Check(RouteNaming.TrackNameFromParts("IMW", "A", "3S", "", "x") == "IMW · A yard, track 3, storage",
+        Check(RouteNaming.TrackNameFromParts("IMW", "A", "3S", "", "x") == "IMW - A yard, track 3, storage",
             "Without a resolved station the yard code still leads");
         Check(RouteNaming.TrackNameFromParts(null, null, null, null, "track_123") == "track_123",
             "An unidentified track falls back to its object name");
         Check(RouteNaming.TrackNameFromParts(null, null, null, null, null) == "Unnamed track",
             "Nothing identifying at all is reported, not blank");
         Check(RouteNaming.TrackNameFromParts("GF", "B", "9Z", "Goods Factory", "x")
-            == "Goods Factory · B yard, track 9, Z", "An unknown type letter is shown as given, not guessed");
+            == "Goods Factory - B yard, track 9, Z", "An unknown type letter is shown as given, not guessed");
 
         RouteNaming.SplitTrackPart("5L", out var order, out var type);
         Check(order == "5" && type == "L", "Track part splits into number and type");
@@ -319,9 +334,9 @@ internal static class RouteCoreProgram
         RouteNaming.SplitTrackPart(null, out order, out type);
         Check(order == "" && type == "", "A missing track part is empty, not an error");
 
-        Check(RouteNaming.SwitchName("Goods Factory", "junction-12", 2, 4) == "Goods Factory switch · branch 3 of 4",
+        Check(RouteNaming.SwitchName("Goods Factory", "junction-12", 2, 4) == "Goods Factory switch - branch 3 of 4",
             "Switch names its station and selected branch from one");
-        Check(RouteNaming.SwitchName("", "junction-12", 0, 2) == "junction-12 · branch 1 of 2",
+        Check(RouteNaming.SwitchName("", "junction-12", 0, 2) == "junction-12 - branch 1 of 2",
             "Without a station the native junction name is kept");
         Check(RouteNaming.SwitchName("Harbor", "j", 0, 0) == "Harbor switch",
             "An unusable branch count is omitted rather than shown as zero");
@@ -341,7 +356,7 @@ internal static class RouteCoreProgram
             && RouteNaming.KindWord(RouteEventKind.OtherSign) == "sign"
             && RouteNaming.KindWord(RouteEventKind.Track) == "track", "Each kind has one plain word");
 
-        var coded = new RouteEvent("id", 10, RouteEventKind.Track, "Goods Factory · B yard, track 5, loading",
+        var coded = new RouteEvent("id", 10, RouteEventKind.Track, "Goods Factory - B yard, track 5, loading",
             code: "GF-B-5-L");
         var shifted = RouteSnapshotView.Shift(new RouteSnapshot<string>(1, 100, 100,
             RouteWalkTermination.HorizonReached, Array.Empty<RouteInterval<string>>(), new[] { coded },
@@ -374,13 +389,13 @@ internal static class RouteCoreProgram
             "Markers are fixed tokens and absent when the side is unknown");
 
         Check(RouteNaming.SwitchText("Goods Factory", "j", 2, 4, false, false, RouteTurnDirection.Right)
-            == "Goods Factory switch · branch 3 of 4, diverging right", "A facing switch states its side");
+            == "Goods Factory switch - branch 3 of 4, diverging right", "A facing switch states its side");
         Check(RouteNaming.SwitchText("Goods Factory", "j", 2, 4, false, false, RouteTurnDirection.Unknown)
-            == "Goods Factory switch · branch 3 of 4", "An unknown side is omitted, not guessed");
+            == "Goods Factory switch - branch 3 of 4", "An unknown side is omitted, not guessed");
         Check(RouteNaming.SwitchText("Harbor", "j", 1, 3, true, true, RouteTurnDirection.Unknown)
-            == "Harbor switch · trailing, set for your route", "A trailing switch set for the route says so");
+            == "Harbor switch - trailing, set for your route", "A trailing switch set for the route says so");
         Check(RouteNaming.SwitchText("Harbor", "j", 1, 3, true, false, RouteTurnDirection.Unknown)
-            == "Harbor switch · trailing, set against you", "A trailing switch set elsewhere is reported");
+            == "Harbor switch - trailing, set against you", "A trailing switch set elsewhere is reported");
 
         var marked = new RouteEvent("id", 20, RouteEventKind.Junction, "Harbor switch", marker: ">>>");
         var shifted = RouteSnapshotView.Shift(new RouteSnapshot<string>(2, 100, 100,

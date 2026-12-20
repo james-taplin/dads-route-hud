@@ -382,6 +382,18 @@ None of these is covered by the offline suites; they need a drive.
 6. In UMM, use the Route range buttons. The footer's `Mapped X / Y` shows the new look-ahead and the
    list refills. A route that ends early still reports why.
 
+## 0.6.5 gameplay acceptance
+
+Needs a drive.
+
+1. Switch rows read `<- Switch to MF` with a dim italic `other way ^ HB` line; throw the points and the
+   set road changes. A trailing switch set against you shows `· set against you` in coral.
+2. Speed limits are sky blue with green/yellow/red numbers against your speed; grades read `Up +N %`/`Down -N %`
+   (check that Up really is a climb); unnamed track is slate; station tracks white.
+3. Signals read `name · Clear`/`Expect stop` with no codes or clone suffixes. Report any name that
+   still looks odd. Off signals and bare poles are gone from list and map.
+4. Opposite-direction rows (option on) are dim with `· other direction`.
+
 ## 0.6.1 gameplay acceptance
 
 Needs a drive.
