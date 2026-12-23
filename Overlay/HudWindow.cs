@@ -16,6 +16,12 @@ namespace DvMod.HeadsUpDisplay
         private Rect bodyRect;
         private Vector2 scroll;
         private float bodyHeight;
+        private Vector2 contentSize;
+        private string shownTitle = "", header = "";
+        private bool shownLocked;
+        private string firstAction = "", secondAction = "";
+        private float firstActionWidth, secondActionWidth;
+        private int actionFont;
         public float VisibleContentTop => scroll.y;
         public float VisibleContentBottom => scroll.y + bodyHeight;
         public bool OwnsInput => control != 0 && GUIUtility.hotControl == control;
@@ -58,19 +64,37 @@ namespace DvMod.HeadsUpDisplay
             }
             finally { GUI.EndGroup(); GUI.color = savedColor; }
         }
+        private void MeasureActions(string first, string second)
+        {
+            var font = Styles.button.fontSize;
+            if (font == actionFont && first == firstAction && second == secondAction) return;
+            actionFont = font; firstAction = first; secondAction = second;
+            firstActionWidth = string.IsNullOrEmpty(first) ? 0 : Styles.ButtonWidth(first);
+            secondActionWidth = string.IsNullOrEmpty(second) ? 0 : Styles.ButtonWidth(second);
+        }
+        private string Header(string title, bool locked)
+        {
+            if (header.Length == 0 || title != shownTitle || locked != shownLocked)
+            {
+                shownTitle = title; shownLocked = locked;
+                header = title + (locked ? "  [locked]" : "  [drag header]");
+            }
+            return header;
+        }
         /// <summary>
         /// Draws the window. Header actions are optional: a detached window carries none, so every
         /// attach and detach control stays together on the main window.
         /// </summary>
         public void Draw(ref Rect savedRect, string title, float background, float content,
             bool locked, bool allowStart, Action drawContent, string actionLabel = "",
-            Action? headerAction = null, string secondActionLabel = "", Action? secondAction = null,
+            Action? headerAction = null, string secondActionLabel = "", Action? secondHeaderAction = null,
             float minimumBodyHeight = 0, int trimHeaderBottom = 0)
         {
             if (string.IsNullOrEmpty(actionLabel) && !string.IsNullOrEmpty(secondActionLabel))
             {
-                actionLabel = secondActionLabel; headerAction = secondAction ?? headerAction; secondActionLabel = "";
+                actionLabel = secondActionLabel; headerAction = secondHeaderAction ?? headerAction; secondActionLabel = "";
             }
+            MeasureActions(actionLabel, secondActionLabel);
             var ev = Event.current;
             var id = GUIUtility.GetControlID(FocusType.Passive);
             var pad = Styles.Padding;
@@ -86,7 +110,7 @@ namespace DvMod.HeadsUpDisplay
             // skin's default, and the title keeps whatever room is left.
             var fontSize = Styles.noWrapBold.fontSize;
             var actionWidth = string.IsNullOrEmpty(actionLabel) ? 0 : Mathf.Min(frameRect.width - fontSize * 3,
-                Mathf.Max(fontSize * 3, Styles.ButtonWidth(actionLabel)));
+                Mathf.Max(fontSize * 3, firstActionWidth));
             var actionRect = new Rect(frameRect.xMax - actionWidth - pad, frameRect.y + pad / 2 + 1,
                 actionWidth, headerHeight - pad - 2);
             var secondRect = new Rect();
@@ -94,7 +118,7 @@ namespace DvMod.HeadsUpDisplay
             {
                 // Two actions sit on their own row, each no wider than it needs, centred together.
                 var gap = Mathf.Max(4, fontSize / 2);
-                var widest = Mathf.Max(Styles.ButtonWidth(actionLabel), Styles.ButtonWidth(secondActionLabel));
+                var widest = Mathf.Max(firstActionWidth, secondActionWidth);
                 actionWidth = Mathf.Min(widest, Mathf.Max(fontSize * 3, (frameRect.width - gap - pad * 2) / 2));
                 var left = frameRect.x + Mathf.Max(pad, (frameRect.width - (actionWidth * 2 + gap)) / 2);
                 actionRect = new Rect(left, frameRect.y + titleHeight + 1, actionWidth, titleHeight - pad - 2);
@@ -142,7 +166,7 @@ namespace DvMod.HeadsUpDisplay
                 GUI.color = new Color(1, 1, 1, content);
                 GUI.Label(new Rect(frameRect.x + pad + 2, frameRect.y + pad,
                         Mathf.Max(1, frameRect.width - (secondRow ? pad * 2 + 4 : actionWidth + pad * 2 + 8)), titleHeight - pad),
-                    title + (locked ? "  [locked]" : "  [drag header]"), Styles.noWrapBold);
+                    Header(title, locked), Styles.noWrapBold);
                 if (!locked) GUI.Label(new Rect(frameRect.xMax - 19, frameRect.yMax - 21, 19, 20), "↘", Styles.noWrapBold);
                 // The action is outside the scroll view and the drag hit area. Keep it usable when geometry is locked.
                 // Ignore driving input before drawing any interactive controls, then restore it for the game.
@@ -150,16 +174,28 @@ namespace DvMod.HeadsUpDisplay
                 GUI.enabled = savedEnabled && mouseFree && (allowStart || OwnsInput);
                 if (!string.IsNullOrEmpty(actionLabel) && GUI.Button(actionRect, actionLabel, Styles.button))
                     headerAction?.Invoke();
-                if (secondRow && GUI.Button(secondRect, secondActionLabel, Styles.button)) secondAction?.Invoke();
+                if (secondRow && GUI.Button(secondRect, secondActionLabel, Styles.button)) secondHeaderAction?.Invoke();
                 GUI.enabled = savedEnabled;
                 bodyHeight = Mathf.Max(1, frameRect.height - headerHeight - pad * 2);
                 var bodyWidth = Mathf.Max(1, frameRect.width - pad * 2);
                 bodyRect = new Rect(frameRect.x + pad, frameRect.y + headerHeight, bodyWidth, bodyHeight);
-                GUILayout.BeginArea(bodyRect);
-                scroll = GUILayout.BeginScrollView(scroll, GUILayout.Width(bodyWidth), GUILayout.Height(bodyHeight));
-                drawContent();
-                GUILayout.EndScrollView();
-                GUILayout.EndArea();
+                // Content is passive: Layout measures it, Repaint paints it and input skips it.
+                if (ev.type == EventType.Layout)
+                {
+                    HudFlow.Begin();
+                    drawContent();
+                    contentSize = new Vector2(HudFlow.Width, HudFlow.Height);
+                }
+                GUI.BeginGroup(bodyRect);
+                scroll = GUI.BeginScrollView(new Rect(0, 0, bodyWidth, bodyHeight), scroll,
+                    new Rect(0, 0, contentSize.x, contentSize.y));
+                if (ev.type == EventType.Repaint)
+                {
+                    HudFlow.Begin();
+                    drawContent();
+                }
+                GUI.EndScrollView();
+                GUI.EndGroup();
             }
             finally
             {

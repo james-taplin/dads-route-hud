@@ -27,5 +27,6 @@
     <Compile Include="../Route/RouteMapLabels.cs" />
     <Compile Include="../Route/TableBands.cs" />
     <Compile Include="../Route/NamedTrackSpans.cs" />
+    <Compile Include="../Route/LineRaster.cs" />
   </ItemGroup>
 </Project>

@@ -12,7 +12,8 @@ namespace DvMod.HeadsUpDisplay
         SignDiscovery, SignSceneRoots,
         SignDiscoveryNativePlacers, SignDiscoveryDoubleTrackPlacers, SignDiscoveryDebugRoots,
         SignDiscoveryGeneratorRoots, SignIndexRoots, SignMaintenance, SignRootRefresh,
-        SignBootstrap, SignProjection, Count
+        SignBootstrap, SignProjection,
+        DrawLayout, DrawMain, DrawGraph, DrawMetrics, GraphLines, Count
     }
 
     /// <summary>Logging-only counters. No per-call strings, allocations, file writes or Harmony patches.</summary>

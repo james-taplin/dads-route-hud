@@ -26,7 +26,16 @@ namespace DvMod.HeadsUpDisplay
             float width, int lanes, Func<RouteEvent, float> measure, Func<RouteEvent, bool> visible, bool includeEnd = true)
         {
             var result = new List<RouteMapLabel>();
-            if (lanes <= 0 || width <= 0 || end <= start) return result;
+            ArrangeBoards(result, events, start, end, width, lanes, measure, visible, includeEnd);
+            return result;
+        }
+
+        /// <summary>Refills a list the caller keeps, so each new sample need not grow another.</summary>
+        public static void ArrangeBoards(List<RouteMapLabel> result, IReadOnlyList<RouteEvent> events, double start, double end,
+            float width, int lanes, Func<RouteEvent, float> measure, Func<RouteEvent, bool> visible, bool includeEnd = true)
+        {
+            result.Clear();
+            if (lanes <= 0 || width <= 0 || end <= start) return;
             var last = new RouteMapLabel?[lanes];
             foreach (var item in events)
             {
@@ -47,7 +56,6 @@ namespace DvMod.HeadsUpDisplay
                 var label = new RouteMapLabel(item, x, size, lane);
                 last[lane] = label; result.Add(label);
             }
-            return result;
         }
     }
 }

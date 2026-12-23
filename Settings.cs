@@ -703,8 +703,8 @@ namespace DvMod.HeadsUpDisplay
             layoutSettings.inspectorPageSize = Mathf.Clamp(layoutSettings.inspectorPageSize, 10, 100);
             layoutSettings.profileHeight = Mathf.Clamp(layoutSettings.profileHeight, 20, 300);
             layoutSettings.windowPadding = Mathf.Clamp(layoutSettings.windowPadding, 0, 16);
-            if (!Enum.IsDefined(typeof(LayoutSettings.DisplayMode), layoutSettings.displayMode)) layoutSettings.displayMode = LayoutSettings.DisplayMode.DrivingStrip;
-            if (!Enum.IsDefined(typeof(LayoutSettings.RouteDisplay), layoutSettings.routeDisplay)) layoutSettings.routeDisplay = LayoutSettings.RouteDisplay.Graph;
+            if (layoutSettings.displayMode < LayoutSettings.DisplayMode.DrivingStrip || layoutSettings.displayMode > LayoutSettings.DisplayMode.Compact) layoutSettings.displayMode = LayoutSettings.DisplayMode.DrivingStrip;
+            if (layoutSettings.routeDisplay < LayoutSettings.RouteDisplay.Graph || layoutSettings.routeDisplay > LayoutSettings.RouteDisplay.GraphAndEvents) layoutSettings.routeDisplay = LayoutSettings.RouteDisplay.Graph;
             layoutSettings.backgroundOpacity = Mathf.Clamp01(layoutSettings.backgroundOpacity);
             layoutSettings.contentOpacity = Mathf.Clamp01(layoutSettings.contentOpacity);
             layoutSettings.graphBackgroundOpacity = Mathf.Clamp01(layoutSettings.graphBackgroundOpacity);

@@ -26,7 +26,9 @@ internal static class CarListProgram
         return cars[0];
     }
     private static string[] Draw()
-    { GUILayout.Labels.Clear(); CarList.DrawCarList(); return GUILayout.Labels.ToArray(); }
+    { GUILayout.Labels.Clear(); HudFlow.Begin(); CarList.DrawCarList(); return GUILayout.Labels.ToArray(); }
+    /// <summary>Bands in the last draw of a one-row table: heading plus row each, one gap between.</summary>
+    private static float Bands() => (HudFlow.Height + 6) / (18 * 2 + 6);
     private static string Cell(string[] labels, string heading) => labels[Array.IndexOf(labels, heading) + 1];
 
     public static int Main()
@@ -51,6 +53,7 @@ internal static class CarListProgram
         Check(Draw().Length == 0, "Layout reserves the table without painting cells");
         Event.current.type = EventType.Repaint;
         GUILayout.Labels.Clear();
+        HudFlow.Begin();
         CarList.DrawCarList(500, 600);
         Check(GUILayout.Labels.Count == 0, "Offscreen bands do not paint");
         var rows = Draw();
@@ -64,16 +67,14 @@ internal static class CarListProgram
 
         // A narrow window splits the table into bands instead of running off the right edge.
         var headings = new[] { "ID", "Derail", "Coupler", "Job", "Destination", "Pipe", "Res", "Cyl", "Force" };
-        GUILayout.Bands = 0;
         var wide = Draw();
-        Check(GUILayout.Bands == 1 && headings.All(h => wide.Contains(h)), "An unconstrained table stays one band");
+        Check(Bands() == 1 && headings.All(h => wide.Contains(h)), "An unconstrained table stays one band");
         CarList.PrepareLayout(DvMod.HeadsUpDisplay.Main.settings.trainInfoSettings, 220);
-        GUILayout.Bands = 0;
         var narrow = Draw();
-        Check(GUILayout.Bands > 1, "A narrow window stacks the table into bands");
-        Check(narrow.Length == wide.Length + (GUILayout.Bands - 1) * 2 && headings.All(h => narrow.Count(l => l == h) == wide.Count(l => l == h)),
+        Check(Bands() > 1, "A narrow window stacks the table into bands");
+        Check(narrow.Length == wide.Length + (Bands() - 1) * 2 && headings.All(h => narrow.Count(l => l == h) == wide.Count(l => l == h)),
             "Banding keeps every column and cell exactly once, adding only each band's row keys");
-        Check(narrow.Count(l => l == "1–2") == GUILayout.Bands, "Every band repeats the row key so rows stay identifiable");
+        Check(narrow.Count(l => l == "1–2") == Bands(), "Every band repeats the row key so rows stay identifiable");
         Check(Cell(narrow, "Force") == wide[Array.IndexOf(wide, "Force") + 1], "Banding does not change any cell");
         CarList.PrepareLayout(DvMod.HeadsUpDisplay.Main.settings.trainInfoSettings);
         var split = TableBands.Split(new float[] { 50, 50, 50, 300 }, 20, 150, 6);

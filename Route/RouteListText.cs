@@ -192,6 +192,11 @@ namespace DvMod.HeadsUpDisplay
         /// </summary>
         internal static string Escape(string value)
         {
+            // Most text needs no change, so return it as it is instead of copying it.
+            var clean = true;
+            foreach (var c in value)
+                if (c == '<' || c == '>' || c == '\r' || c == '\n' || c == '\t') { clean = false; break; }
+            if (clean) return value;
             var result = new System.Text.StringBuilder(value.Length);
             for (var index = 0; index < value.Length; index++)
             {

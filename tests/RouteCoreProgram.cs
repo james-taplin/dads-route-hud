@@ -44,8 +44,59 @@ internal static class RouteCoreProgram
         StickyDirection();
         GroupedMetricColumns();
         MapSpeedAndTraffic();
+        MapLines();
         SyntheticTiming();
         Console.WriteLine(checks + " route-core checks passed.");
+    }
+
+    private static void MapLines()
+    {
+        var raster = new LineRaster();
+        raster.Reset(40, 20);
+        raster.Line(2, 5, 10, 5, 2, 1);
+        Check(raster.Lit.Count == 16 && raster.Ink(2, 4) == 1 && raster.Ink(9, 5) == 1 && raster.Ink(10, 5) == 0
+            && raster.Ink(1, 5) == 0 && raster.Ink(5, 3) == 0 && raster.Ink(5, 6) == 0, "A level line lights exactly its own pixels");
+        raster.Line(4, 5, 6, 5, 2, 2);
+        Check(raster.Lit.Count == 16 && raster.Ink(4, 5) == 2 && raster.Ink(6, 5) == 1 && raster.Lit.Distinct().Count() == 16,
+            "A later line replaces the colour under it without listing a pixel twice");
+        raster.Reset(40, 20);
+        Check(raster.Lit.Count == 0 && raster.Ink(4, 5) == 0, "Reset forgets the previous route sample");
+        raster.Line(3, 4, 9, 4, 1, 1);
+        Check(raster.Lit.Count == 6 && raster.Ink(3, 3) == 1 && raster.Ink(3, 4) == 0, "A pixel centre on the top edge counts and on the bottom edge does not");
+        raster.Reset(40, 20);
+        raster.Line(6, 15, 6, 5, 2, 1);
+        Check(raster.Lit.Count == 20 && raster.Ink(5, 5) == 1 && raster.Ink(6, 14) == 1, "Vertical lines work in either direction");
+        raster.Reset(40, 20);
+        raster.Line(5, 5, 5, 5, 2, 1);
+        raster.Line(double.NaN, 5, 9, 5, 2, 1);
+        raster.Line(-50, -50, -20, -20, 2, 1);
+        Check(raster.Lit.Count == 0, "Empty, invalid and outside lines draw nothing");
+        raster.Line(-30, 10, 90, 10, 2, 1);
+        Check(raster.Lit.Count == 80, "A line past both sides is clipped to the map");
+        raster.Reset(10, 10);
+        Check(raster.Lit.Count == 0 && raster.Width == 10 && Enumerable.Range(0, 100).All(cell => raster.Ink(cell) == 0), "A smaller map starts clean");
+        var random = new Random(3);
+        raster.Reset(600, 60);
+        double x = 0, y = 30;
+        while (x < 600)
+        {
+            var nextX = x + random.NextDouble() * 12;
+            var nextY = Math.Max(4, Math.Min(56, y + (random.NextDouble() - 0.5) * 4));
+            raster.Line(x, y, nextX, nextY, 2, 1);
+            x = nextX; y = nextY;
+        }
+        Check(Enumerable.Range(0, 600).All(column => Enumerable.Range(0, 60).Any(row => raster.Ink(column, row) != 0)),
+            "Joined profile segments leave no gaps");
+
+        const string clean = "Train 22 cars - 308 m";
+        Check(ReferenceEquals(RouteListText.Escape(clean), clean), "Text with nothing to escape is not copied");
+        Check(RouteListText.Escape("a <b> <- c -> d\n>") == "a [b] <- c -> d ]", "Markup is still escaped and arrows are still kept");
+        var reused = new List<RouteMapLabel>();
+        var events = new[] { new RouteEvent("a", 10, RouteEventKind.Signal, "a"), new RouteEvent("b", 900, RouteEventKind.Signal, "b") };
+        for (var pass = 0; pass < 2; pass++) RouteMapLabels.ArrangeBoards(reused, events, 0, 1000, 200, 2, _ => 16, _ => true);
+        Check(reused.Count == 2 && reused[0].Event.Id == "a", "Refilling a kept list replaces its earlier boards");
+        RouteMapLabels.ArrangeBoards(reused, events, 0, 1000, 200, 0, _ => 16, _ => true);
+        Check(reused.Count == 0, "A map with no lanes leaves no earlier boards behind");
     }
 
     private static void MapSpeedAndTraffic()

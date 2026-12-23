@@ -77,6 +77,7 @@ namespace DvMod.HeadsUpDisplay
         private static readonly Dimension dimension = Dimension.ForType<D>();
         public Dimension Dimension => dimension;
         private double lastScalar = double.NaN;
+        private double lastShown = double.NaN;
         private int lastPrecision;
         private Unit? lastUnit;
         private IFormatProvider? lastCulture;
@@ -90,10 +91,16 @@ namespace DvMod.HeadsUpDisplay
                 if (settings.TryGetUnit(Dimension, out var unit))
                 {
                     var culture = System.Globalization.CultureInfo.CurrentCulture;
-                    if (v.Scalar != lastScalar || !ReferenceEquals(unit, lastUnit)
-                        || settings.precision != lastPrecision || !ReferenceEquals(culture, lastCulture))
+                    var sameFormat = ReferenceEquals(unit, lastUnit)
+                        && settings.precision == lastPrecision && ReferenceEquals(culture, lastCulture);
+                    if (!sameFormat || v.Scalar != lastScalar)
                     {
-                        lastText = v.In(unit).ToString("F" + settings.precision, culture) + " " + unit.Symbol;
+                        var shown = v.In(unit);
+                        if (!sameFormat || !DrivingMath.SameDigits(shown, lastShown, settings.precision))
+                        {
+                            lastText = shown.ToString("F" + settings.precision, culture) + " " + unit.Symbol;
+                            lastShown = shown;
+                        }
                         lastScalar = v.Scalar;
                         lastUnit = unit;
                         lastPrecision = settings.precision;

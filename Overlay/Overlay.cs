@@ -100,6 +100,13 @@ namespace DvMod.HeadsUpDisplay
             measurement.text = text;
             return Mathf.Ceil(style.CalcHeight(measurement, width));
         }
+
+        /// <summary>The unrounded height GUILayout would give a wrapped label.</summary>
+        public static float WrappedHeight(string text, GUIStyle style, float width)
+        {
+            measurement.text = text;
+            return style.CalcHeight(measurement, width);
+        }
     }
 
     public class Overlay : MonoBehaviour
@@ -119,6 +126,10 @@ namespace DvMod.HeadsUpDisplay
         private (int count, double length, double tonnes, bool feet) lastSummary;
         private string lastSummaryText = "";
         private string guidance = "";
+        private float guidanceHeight, graphGuidanceHeight;
+        private TrainCar? identityCar;
+        private DV.ThingTypes.TrainCarType identityType;
+        private string identityId = "", identityRole = "";
         private TrainCar? sampledCar;
         private Rect mainRect, graphRect, metricsRect;
         private float background, content, graphBackground, graphContent;
@@ -165,9 +176,11 @@ namespace DvMod.HeadsUpDisplay
         {
             if (!Main.enabled || drawMain == null) { Release(); layoutReady = false; return; }
             if (!layoutReady && Event.current.type != EventType.Layout) return;
-            if (Event.current.type == EventType.Layout) CaptureLayout();
+            if (Event.current.type == EventType.Layout)
+                using (HudTimings.Measure(HudTimingStage.DrawLayout)) CaptureLayout();
             if (showMain)
             {
+                using var timing = HudTimings.Measure(HudTimingStage.DrawMain);
                 var allowStart = mainWindow.OwnsInput || ((!showGraph || !graphRect.Contains(Event.current.mousePosition))
                     && (!showMetrics || !metricsRect.Contains(Event.current.mousePosition)));
                 mainWindow.Draw(ref mainRect, identity, background, content, locked, allowStart, drawMain,
@@ -182,6 +195,7 @@ namespace DvMod.HeadsUpDisplay
             else mainWindow.Release();
             if (showGraph)
             {
+                using var timing = HudTimings.Measure(HudTimingStage.DrawGraph);
                 graphWindow.Draw(ref graphRect, "Track ahead", graphBackground, graphContent, locked,
                     !showMetrics || !metricsRect.Contains(Event.current.mousePosition) || graphWindow.OwnsInput,
                     drawGraph, trimHeaderBottom: 2);
@@ -191,6 +205,7 @@ namespace DvMod.HeadsUpDisplay
             else graphWindow.Release();
             if (showMetrics)
             {
+                using var timing = HudTimings.Measure(HudTimingStage.DrawMetrics);
                 metricsWindow.Draw(ref metricsRect, compact ? "Metrics · columns" : "Metrics · tape", metricsBackground,
                     metricsContent, locked, true, drawMetricContent);
                 Main.settings.metricsPosition = metricsRect.position;
@@ -276,10 +291,16 @@ namespace DvMod.HeadsUpDisplay
             dockMetrics = drawMetrics && !layout.popOutMetrics;
             metricsActionLabel = drawMetrics ? (layout.popOutMetrics ? "Attach metrics" : "Detach metrics") : "";
             sampledCar = PlayerManager.Car ? PlayerManager.Car : PlayerManager.LastLoco;
-            identity = (metricsDetached && layout.popOutGraph ? "DETAILS" : compact ? "HUD" : "DRIVING") + (sampledCar != null ? $"  {sampledCar.ID}  {sampledCar.carType}" : "  No locomotive selected");
+            CaptureIdentity(metricsDetached && layout.popOutGraph ? "DETAILS" : compact ? "HUD" : "DRIVING");
             CopyTrainSettings();
             summary = showMain ? BuildTrainSummary() : "";
             guidance = ManagerGuidance.Text;
+            guidanceHeight = graphGuidanceHeight = 0;
+            if (guidance.Length > 0)
+            {
+                if (showMain) guidanceHeight = Styles.WrappedHeight(guidance, Styles.wrappedText, innerWidth);
+                if (showGraph) graphGuidanceHeight = Styles.WrappedHeight(guidance, Styles.wrappedText, graphRect.width - Styles.ContentInset);
+            }
             if (showMain && drawCarList) CarList.PrepareLayout(trainSettings, innerWidth);
             var route = RouteMonitorService.Current;
             if ((showMain && dockGraph) || showGraph)
@@ -288,6 +309,15 @@ namespace DvMod.HeadsUpDisplay
             if (showMain && showEvents) CaptureEventRows(route);
             CaptureMetrics(settings.drivingInfoSettings);
             layoutReady = true;
+        }
+        private void CaptureIdentity(string role)
+        {
+            var id = sampledCar != null ? sampledCar.ID : "";
+            var type = sampledCar != null ? sampledCar.carType : default;
+            if (identity.Length > 0 && identityCar == sampledCar && identityId == id
+                && identityType == type && identityRole == role) return;
+            identityCar = sampledCar; identityId = id; identityType = type; identityRole = role;
+            identity = role + (sampledCar != null ? $"  {id}  {type}" : "  No locomotive selected");
         }
         private void CaptureEventRows(RouteSnapshot<RailTrack> route)
         {
@@ -436,7 +466,7 @@ namespace DvMod.HeadsUpDisplay
         private void DrawDetachedGraph()
         {
             if (guidance.Length > 0)
-                GUILayout.Label(guidance, Styles.wrappedText, GUILayout.Width(graphRect.width - Styles.ContentInset));
+                FlowLabel(guidance, Styles.wrappedText, graphRect.width - Styles.ContentInset, graphGuidanceHeight);
             RouteMonitor.DrawPassive();
         }
 
@@ -444,22 +474,27 @@ namespace DvMod.HeadsUpDisplay
         {
             if (dockMetrics) DrawMetrics();
             if (guidance.Length > 0 && (dockGraph || showEvents || !showGraph))
-                GUILayout.Label(guidance, Styles.wrappedText, GUILayout.Width(innerWidth));
-            if (dockGraph) { GUILayout.Space(2); RouteMonitor.DrawPassive(); }
-            if (summary.Length > 0) { GUILayout.Space(4); GUILayout.Label(summary, Styles.noWrap, GUILayout.Width(innerWidth)); }
+                FlowLabel(guidance, Styles.wrappedText, innerWidth, guidanceHeight);
+            if (dockGraph) { HudFlow.Space(2); RouteMonitor.DrawPassive(); }
+            if (summary.Length > 0) { HudFlow.Space(4); FlowLabel(summary, Styles.noWrap, innerWidth, fontSize + 6); }
             if (drawCarList) CarList.DrawCarList(mainWindow.VisibleContentTop, mainWindow.VisibleContentBottom);
             if (showEvents)
             {
                 DrawEvents();
                 // A constant tail lets the final event scroll clear of the overlay in every state.
-                GUILayout.Space(EventFooterHeight);
+                HudFlow.Space(EventFooterHeight);
             }
+        }
+        private static void FlowLabel(string text, GUIStyle style, float width, float height)
+        {
+            var area = HudFlow.Take(width, height);
+            if (Event.current.type == EventType.Repaint) GUI.Label(area, text, style);
         }
         private void DrawMetrics()
         {
             if (metricLines == 0) return;
             var height = metricLines * (fontSize + 6);
-            var area = GUILayoutUtility.GetRect(metricsWidth, height, GUILayout.Width(metricsWidth), GUILayout.Height(height));
+            var area = HudFlow.Take(metricsWidth, height);
             if (Event.current.type != EventType.Repaint) return;
             var window = metricsDetached ? metricsWindow : mainWindow;
             for (var i = 0; i < metrics.Count; i++)
@@ -488,15 +523,14 @@ namespace DvMod.HeadsUpDisplay
         }
         private void DrawEvents()
         {
-            GUILayout.Space(4);
-            GUILayout.Label(eventHeading, Styles.noWrapBold, GUILayout.Width(innerWidth));
-            GUILayout.Space(4);
+            HudFlow.Space(4);
+            FlowLabel(eventHeading, Styles.noWrapBold, innerWidth, fontSize + 6);
+            HudFlow.Space(4);
             // One passive area represents the complete list. Wrapped rows are frozen at Layout;
             // only rows inside the existing window's scroll viewport need repainting.
-            var area = GUILayoutUtility.GetRect(innerWidth, eventListLayout.Height,
-                GUILayout.Width(innerWidth), GUILayout.Height(eventListLayout.Height));
+            var area = HudFlow.Take(innerWidth, eventListLayout.Height);
             if (Event.current.type != EventType.Repaint) return;
-            // Both the GUILayout area and HudWindow's scroll offsets use content coordinates.
+            // Both the reserved area and HudWindow's scroll offsets use content coordinates.
             // Subtracting the area's origin also handles metrics/graph/header content above it.
             var visible = eventListLayout.VisibleRows(mainWindow.VisibleContentTop - area.y,
                 mainWindow.VisibleContentBottom - area.y);
@@ -555,7 +589,13 @@ namespace DvMod.HeadsUpDisplay
         }
         public void ResetPosition() { Release(); layoutReady = false; }
         private void Release() { mainWindow.Release(); graphWindow.Release(); metricsWindow.Release(); }
-        public void OnDisable() { Release(); layoutReady = false; if (instance == this) instance = null; }
+        public void OnDisable()
+        {
+            Release();
+            RouteMonitor.ReleaseTextures();
+            layoutReady = false;
+            if (instance == this) instance = null;
+        }
         public void OnApplicationQuit() => Main.SavePendingSettings(force: true);
     }
 }

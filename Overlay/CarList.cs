@@ -371,11 +371,11 @@ namespace DvMod.HeadsUpDisplay
             {
                 for (var band = 0; band < bands.Count; band++)
                 {
-                    if (band > 0) GUILayout.Space(Overlay.ColumnSpacing);
+                    if (band > 0) HudFlow.Space(Overlay.ColumnSpacing);
                     var indices = bands[band];
                     var width = keyWidth;
                     for (var i = 0; i < indices.Count; i++) width += Overlay.ColumnSpacing + columns[indices[i]].Width;
-                    var area = GUILayoutUtility.GetRect(width, height, GUILayout.Width(width), GUILayout.Height(height));
+                    var area = HudFlow.Take(width, height);
                     if (Event.current.type != EventType.Repaint || area.yMax < top || area.y > bottom) continue;
                     var x = area.x;
                     for (var i = -1; i < indices.Count; i++)

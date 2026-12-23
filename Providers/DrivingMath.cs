@@ -19,6 +19,24 @@ namespace DvMod.HeadsUpDisplay
             if (Math.Abs(signed) < 0.001f) return "N";
             return (signed > 0 ? "F " : "R ") + Percent(Math.Abs(signed));
         }
+        /// <summary>
+        /// Whether two values certainly show the same digits, so the earlier text can stay. Values
+        /// too close to a rounding boundary to call answer false, and are formatted as usual.
+        /// </summary>
+        public static bool SameDigits(double first, double second, int precision)
+        {
+            if (first == second) return true;
+            if (precision < 0 || precision > 6 || first == 0 || second == 0 || first < 0 != second < 0) return false;
+            var scale = 1d;
+            for (var digit = 0; digit < precision; digit++) scale *= 10;
+            first = Math.Abs(first) * scale + 0.5;
+            second = Math.Abs(second) * scale + 0.5;
+            if (!(first < 1e9) || !(second < 1e9)) return false;
+            var whole = Math.Floor(first);
+            return whole == Math.Floor(second) && Inside(first - whole) && Inside(second - whole);
+        }
+        private static bool Inside(double fraction) => fraction > 1e-6 && fraction < 1 - 1e-6;
+
         public static string Number(float value, int precision, string unit) =>
             value.ToString("F" + precision, CultureInfo.InvariantCulture) + (unit.Length == 0 ? "" : " " + unit);
     }

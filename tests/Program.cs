@@ -26,6 +26,23 @@ internal static class Program
         Check(DrivingMath.GaugePressure(1f) == 0f, "atmosphere equals zero bar gauge");
         Check(DrivingMath.GaugePressure(4.5f) == 3.5f, "fully applied cylinder equals 3.5 bar gauge");
         Check(!DrivingMath.IsFinite(float.NaN) && !DrivingMath.IsFinite(float.PositiveInfinity), "invalid readings must be unavailable");
+        // Text may be reused only when formatting would give the same characters.
+        var random = new Random(5);
+        var reused = 0;
+        for (var index = 0; index < 200000; index++)
+        {
+            var precision = random.Next(0, 4);
+            var first = (random.NextDouble() - 0.5) * 20;
+            if (index % 3 == 0) first = Math.Round(first * 2000) / 2000; // on or beside a rounding boundary
+            var second = index % 50 == 0 ? 0 : first + (random.NextDouble() - 0.5) / 100;
+            if (!DrivingMath.SameDigits(first, second, precision)) continue;
+            reused++;
+            if (first.ToString("F" + precision) != second.ToString("F" + precision))
+                throw new Exception($"{first:R} and {second:R} do not show the same at {precision} decimals");
+        }
+        Check(reused > 50000, "slowly changing values keep their text");
+        Check(!DrivingMath.SameDigits(0.4, 0.6, 0) && !DrivingMath.SameDigits(-0.04, 0.04, 1)
+            && !DrivingMath.SameDigits(double.NaN, 1, 1) && !DrivingMath.SameDigits(1, double.NaN, 1), "changed, opposite and missing values are formatted");
         Console.WriteLine(passed + " driving conversion checks passed.");
     }
 }

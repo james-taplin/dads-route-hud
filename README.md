@@ -40,6 +40,7 @@ See the **[wiki](https://github.com/james-taplin/dads-route-hud/wiki)** for ever
 
 ## What's new
 
+- **0.6.8**: The HUD takes much less time to draw, most of all with a long route on the graph.
 - **0.6.7**: Renamed to Yet Another HUD. Nothing else changed.
 - **0.6.6**: Signal names and stop reasons use the DVSignals default wording.
 - **0.6.5**: A cleaner, colour-coded route list. Inactive signals and bare sign poles are hidden.

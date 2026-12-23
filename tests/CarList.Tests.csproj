@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Overlay/CarList.cs" />
+    <Compile Include="../Overlay/HudFlow.cs" />
     <Compile Include="../Route/TableBands.cs" />
     <Compile Include="../Providers/DrivingMath.cs" />
     <Compile Include="CarListStubs.cs" />
