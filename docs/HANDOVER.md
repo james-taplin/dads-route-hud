@@ -2,7 +2,9 @@
 
 The current state of development. Earlier, detailed notes are kept in Git history: `git show ed687fb:docs/HANDOVER.md`.
 
-## Local candidate: 0.6.8 (cheaper drawing)
+## Current release: 0.6.8 (cheaper drawing)
+
+Published on GitHub on 24 December 2026. James reports that it works well in the game. The mod ID, DLL, folder and settings keep the `DadsRouteHUD` name so existing installs carry over.
 
 0.6.3 and 0.6.4 cut collection cost and some garbage. They did not touch the main cost, which was redrawing every graph line on every frame.
 
@@ -24,13 +26,7 @@ Measured outside the game: the real overlay code in a Unity 6 player with fake r
 
 Screenshots match 0.6.7 except for the lines. Unity 6 snapped the old line pieces to whole pixels, which left small gaps; the new line has none. Header drag, resize and an attach button behave the same.
 
-Still to do in the game: the same save, route and windows under DV Memory Optimiser (target: under 0.8 ms and 5 KiB per frame), the look of the graph, and wheel and scroll-bar input.
-
-## Current release: 0.6.7
-
-- Published as Yet Another HUD 0.6.7 on GitHub.
-- The mod ID, DLL, folder and settings keep the `DadsRouteHUD` name so existing installs carry over.
-- Automated checks pass: ten suites, 71/71 metadata contracts, package audit and installer fixtures.
+Still to measure in the game: the same save, route and windows under DV Memory Optimiser (target: under 0.8 ms and 5 KiB per frame), the look of the graph, and wheel and scroll-bar input.
 
 ## Waiting for in-game confirmation
 
