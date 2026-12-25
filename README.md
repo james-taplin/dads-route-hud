@@ -25,7 +25,7 @@ Nothing else is required. If these are installed, the HUD uses them:
 - **DVSignals**: signal names and aspects in the route list and map.
 - **AI Traffic**: shows when a block is reserved by AI.
 - **DoubleTrack**: its signs appear like the game's own.
-- **Dad's Route Manager**: adds a guidance row with your planned destination.
+- **Dad's Route Manager**: adds a guidance row to the main HUD with your planned destination.
 
 The HUD only reads what these mods already know. It never sets signals, switches or reservations.
 
@@ -36,10 +36,11 @@ See the **[wiki](https://github.com/james-taplin/dads-route-hud/wiki)** for ever
 - Use the **Detach route** and **Detach metrics** buttons in the HUD header to give each part its own window.
 - With the game cursor free, drag a window by its header, or resize it from the lower-right corner.
 - Set the look-ahead distance in the **Route range** box at the top of the settings.
-- A short route on the map means the line ends, loops, or has not been mapped yet. The status line says which.
+- A short route on the map means the line ends, loops, or has not been mapped yet. The line below the route list says which.
 
 ## What's new
 
+- **0.6.9**: A simpler route map: just the title bar, the map with its icons, and the distance scale.
 - **0.6.8**: The HUD takes much less time to draw, most of all with a long route on the graph.
 - **0.6.7**: Renamed to Yet Another HUD. Nothing else changed.
 - **0.6.6**: Signal names and stop reasons use the DVSignals default wording.

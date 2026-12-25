@@ -126,7 +126,7 @@ namespace DvMod.HeadsUpDisplay
         private (int count, double length, double tonnes, bool feet) lastSummary;
         private string lastSummaryText = "";
         private string guidance = "";
-        private float guidanceHeight, graphGuidanceHeight;
+        private float guidanceHeight;
         private TrainCar? identityCar;
         private DV.ThingTypes.TrainCarType identityType;
         private string identityId = "", identityRole = "";
@@ -167,7 +167,7 @@ namespace DvMod.HeadsUpDisplay
         {
             instance = this;
             drawMain = DrawMainContent;
-            drawGraph = DrawDetachedGraph;
+            drawGraph = RouteMonitor.DrawPassive;
             toggleRoute = ToggleRouteWindow;
             drawMetricContent = DrawMetrics;
             toggleMetrics = () => SetMetricsWindow(!Main.settings.layoutSettings.popOutMetrics);
@@ -295,12 +295,8 @@ namespace DvMod.HeadsUpDisplay
             CopyTrainSettings();
             summary = showMain ? BuildTrainSummary() : "";
             guidance = ManagerGuidance.Text;
-            guidanceHeight = graphGuidanceHeight = 0;
-            if (guidance.Length > 0)
-            {
-                if (showMain) guidanceHeight = Styles.WrappedHeight(guidance, Styles.wrappedText, innerWidth);
-                if (showGraph) graphGuidanceHeight = Styles.WrappedHeight(guidance, Styles.wrappedText, graphRect.width - Styles.ContentInset);
-            }
+            guidanceHeight = showMain && guidance.Length > 0
+                ? Styles.WrappedHeight(guidance, Styles.wrappedText, innerWidth) : 0;
             if (showMain && drawCarList) CarList.PrepareLayout(trainSettings, innerWidth);
             var route = RouteMonitorService.Current;
             if ((showMain && dockGraph) || showGraph)
@@ -463,17 +459,11 @@ namespace DvMod.HeadsUpDisplay
                     metricCells[column[row]] = new Rect(c * (columnWidth + ColumnSpacing), row * line, columnWidth, line);
             }
         }
-        private void DrawDetachedGraph()
-        {
-            if (guidance.Length > 0)
-                FlowLabel(guidance, Styles.wrappedText, graphRect.width - Styles.ContentInset, graphGuidanceHeight);
-            RouteMonitor.DrawPassive();
-        }
 
         private void DrawMainContent()
         {
             if (dockMetrics) DrawMetrics();
-            if (guidance.Length > 0 && (dockGraph || showEvents || !showGraph))
+            if (guidance.Length > 0)
                 FlowLabel(guidance, Styles.wrappedText, innerWidth, guidanceHeight);
             if (dockGraph) { HudFlow.Space(2); RouteMonitor.DrawPassive(); }
             if (summary.Length > 0) { HudFlow.Space(4); FlowLabel(summary, Styles.noWrap, innerWidth, fontSize + 6); }

@@ -82,14 +82,27 @@ The speed numbers on the graph compare your speed with each sign:
   Red     Your speed is more than 5 km/h above the limit.
   Grey    The HUD cannot read your speed.
 
+The other boards on the graph show these events:
+
+  S        Signal
+  < ^ >    Switch: left, ahead or right
+  J        Other switch
+  %        Grade
+  T        Station track or other track
+  V        Speed sign for the other direction
+  V?       Speed sign that the HUD cannot read
+  ?        Other sign
+  +3       Three more events that do not fit
+
 On the graph, green boxes are your train. Orange boxes are other cars
 on your route.
 
 CAUTION: If no orange boxes show, the line is possibly not clear. The
 HUD cannot see trains that the game has not loaded.
 
-If the route is shorter than the look-ahead, read the status line. The
-track possibly ends, makes a loop, or is not mapped yet.
+If the route is shorter than the look-ahead, read the line below
+the route list. The track possibly ends, makes a loop, or is not mapped
+yet.
 
 
 OPTIONAL MODS
@@ -101,7 +114,8 @@ uses their data:
   DVSignals            Signal names and aspects
   AI Traffic           Blocks that AI trains reserve
   DoubleTrack          Signs on DoubleTrack lines
-  Dad's Route Manager  A line with your planned destination
+  Dad's Route Manager  A line in the main HUD with your planned
+                       destination
 
 The HUD only reads this data. It does not change signals, switches or
 reservations.

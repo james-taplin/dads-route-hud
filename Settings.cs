@@ -443,11 +443,9 @@ namespace DvMod.HeadsUpDisplay
             public int profileHeight = 50;
             /// <summary>Space between a window's frame and its content, in pixels.</summary>
             public int windowPadding = 4;
-            public bool showRouteStatus = true;
             public bool showNearProfile;
             public bool showOverview = true;
             public bool fitRouteToWidth = true;
-            public bool showNextEvent = true;
             public bool showTracks = true;
             public bool showJunctions = true;
             public bool showSpeeds = true;
@@ -557,13 +555,11 @@ namespace DvMod.HeadsUpDisplay
             Opacity("Separate route text and graphics", ref layoutSettings.graphContentOpacity);
             GUILayout.Label("Windows are independent of Mod Toolbar. With the game cursor available, drag a header or its bottom-right resize grip. Lock geometry below when finished. Scroll to see all content in smaller windows.");
             if (GUILayout.Button("Reset all window positions and sizes", GUILayout.ExpandWidth(false))) ResetWindows();
-            layoutSettings.showRouteStatus = GUILayout.Toggle(layoutSettings.showRouteStatus, "Route status and coverage");
             layoutSettings.showNearProfile = GUILayout.Toggle(layoutSettings.showNearProfile, "Also show a close-up of the first few kilometres");
             layoutSettings.showOverview = GUILayout.Toggle(layoutSettings.showOverview, "Continuous full-range track-ahead graph");
             layoutSettings.fitRouteToWidth = GUILayout.Toolbar(layoutSettings.fitRouteToWidth ? 0 : 1,
                 new[] { "Fit available route to width", "Selected-distance scale" }) == 0;
-            GUILayout.Label("Fit uses the actual mapped distance for the full graph width. The requested look-ahead remains unchanged and is shown separately. Selected-distance scale keeps unavailable coverage striped.");
-            layoutSettings.showNextEvent = GUILayout.Toggle(layoutSettings.showNextEvent, "Next event summary");
+            GUILayout.Label("Fit uses the actual mapped distance for the full graph width. The requested look-ahead remains unchanged and is shown below the route list. Selected-distance scale keeps unavailable coverage striped.");
             layoutSettings.expandedAtlas = GUILayout.Toggle(layoutSettings.expandedAtlas, "Also show five range sections (optional atlas)");
             GUILayout.Label("The full-range graph already covers the entire look-ahead. Close-up and sectioned atlas repeat the same data; they do not extend collection.");
             layoutSettings.inspectEveryEvent = GUILayout.Toggle(layoutSettings.inspectEveryEvent, "Inspect every retained route event here");

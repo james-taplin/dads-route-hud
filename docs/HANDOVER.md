@@ -2,6 +2,14 @@
 
 The current state of development. Earlier, detailed notes are kept in Git history: `git show ed687fb:docs/HANDOVER.md`.
 
+## In development: 0.6.9 (simpler route map)
+
+At James's request the route map shows only the title bar, the map with its icons, and the range line underneath. The map title, status, key, traffic legend and next-event rows are gone, with the "Route status and coverage" and "Next event summary" settings. The close-up and five-section maps lose their headings too.
+
+- Dad's Route Manager guidance no longer shows in the detached route window. The main HUD now always shows it, so it is not visible while the main HUD is hidden.
+- Coverage and the reason a route stops short remain in the footer below the route list and in the UMM inspector.
+- Not yet installed, published or checked in the game.
+
 ## Current release: 0.6.8 (cheaper drawing)
 
 Published on GitHub on 24 December 2026. James reports that it works well in the game. The mod ID, DLL, folder and settings keep the `DadsRouteHUD` name so existing installs carry over.

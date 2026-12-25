@@ -49,31 +49,26 @@ namespace DvMod.HeadsUpDisplay
         private static readonly Dictionary<double, string> limitText = new Dictionary<double, string>(), secondLimitText = new Dictionary<double, string>();
         private static readonly float[] fullAxisWidths = new float[6], nearAxisWidths = new float[6];
         private static readonly string[] atlasTitles = new string[5];
-        private static readonly string mapKey = Plain("S signal, </^/> points, % grade, T track, green YOU, orange other cars");
         private static readonly BoardStrip nearBoards = new BoardStrip(), overviewBoards = new BoardStrip();
         private static readonly BoardStrip[] atlasBoards = { new BoardStrip(), new BoardStrip(), new BoardStrip(), new BoardStrip(), new BoardStrip() };
         private static readonly List<RouteMapLabel> placements = new List<RouteMapLabel>();
         private static IReadOnlyList<RouteTrafficMarker> traffic = Array.Empty<RouteTrafficMarker>();
         private static IReadOnlyList<RouteTrafficMarker> ownCars = Array.Empty<RouteTrafficMarker>();
         private static double? speedKph;
-        private static string trafficStatus = "", trafficLegend = "", ownLegend = "";
+        private static string ownLegend = "";
         private static int ownCount = -1;
         private static readonly Dictionary<(double, double), (double low, double high)> elevations =
             new Dictionary<(double, double), (double, double)>();
         private static readonly string[] fullAxis = new string[6], nearAxis = new string[6];
-        private static string fullTitle = "", nearTitle = "";
         private static float width;
         private static float line;
         private static double nearDistance;
-        private static bool expanded, showStatus, showNear, showOverview, showNext;
+        private static bool expanded, showNear, showOverview;
         private static double fullRange;
         private static float profileHeight;
         private static int previousKey = -1;
         private static int previousFont, previousNear, previousProfile;
         private static Settings.TrackInfoSettings.EventDistanceUnits previousUnits;
-        private static string status = "";
-        private static string nextEvent = "";
-        private static Color nextEventColor = Color.white;
         private static int requestedPage;
         private static RouteSnapshot<RailTrack>? inspectorSnapshot;
         private static RoutePage<RouteEvent>? inspectorPage;
@@ -90,19 +85,14 @@ namespace DvMod.HeadsUpDisplay
         {
             traffic = NativeRouteTraffic.Markers;
             speedKph = NativeTelemetry.SpeedKph;
-            if (trafficStatus != NativeRouteTraffic.Status || trafficLegend.Length == 0)
-            {
-                trafficStatus = NativeRouteTraffic.Status;
-                trafficLegend = Plain("Boards below profile · speed km/h vs you · +N more events · your consist at 0 m · " + trafficStatus);
-            }
             ownCars = NativeRouteTraffic.OwnCars;
             if (ownCount != ownCars.Count)
             {
                 ownCount = ownCars.Count;
                 ownLegend = "YOU · " + (ownCount > 0 ? ownCount.ToString() : "?");
             }
-            var flags = (settings.expandedAtlas ? 1 : 0) | (settings.showRouteStatus ? 2 : 0)
-                | (settings.showNearProfile ? 4 : 0) | (settings.showOverview ? 8 : 0) | (settings.showNextEvent ? 16 : 0)
+            var flags = (settings.expandedAtlas ? 1 : 0)
+                | (settings.showNearProfile ? 4 : 0) | (settings.showOverview ? 8 : 0)
                 | (settings.showTracks ? 32 : 0) | (settings.showJunctions ? 64 : 0) | (settings.showSpeeds ? 128 : 0)
                 | (settings.showGrades ? 256 : 0) | (settings.showSignals ? 512 : 0) | (settings.showOtherSigns ? 1024 : 0)
                 | (settings.showOpposite ? 2048 : 0) | (settings.fitRouteToWidth ? 4096 : 0)
@@ -124,17 +114,16 @@ namespace DvMod.HeadsUpDisplay
             fullRange = RouteGraphScale.End(snapshot.RequestedDistance, snapshot.ReachedDistance, settings.fitRouteToWidth);
             nearDistance = Math.Min(fullRange, Math.Max(1, settings.nearDistance));
             profileHeight = settings.profileHeight;
-            expanded = settings.expandedAtlas; showStatus = settings.showRouteStatus;
-            showNear = settings.showNearProfile; showOverview = settings.showOverview; showNext = settings.showNextEvent;
+            expanded = settings.expandedAtlas; showNear = settings.showNearProfile; showOverview = settings.showOverview;
             if (showNear)
             {
                 ArrangeBoards(nearBoards, 0, nearDistance, width, true);
-                nearTitle = PrepareAxis("Close-up", nearDistance, nearAxis, nearAxisWidths);
+                PrepareAxis(nearDistance, nearAxis, nearAxisWidths);
             }
             if (showOverview)
             {
                 ArrangeBoards(overviewBoards, 0, fullRange, width, true);
-                fullTitle = PrepareAxis("Track ahead", fullRange, fullAxis, fullAxisWidths);
+                PrepareAxis(fullRange, fullAxis, fullAxisWidths);
             }
             if (expanded)
                 for (var tile = 0; tile < 5; tile++)
@@ -143,23 +132,9 @@ namespace DvMod.HeadsUpDisplay
                     ArrangeBoards(atlasBoards[tile], start, end, Mathf.Max(1, (width - 16) / 5), tile == 4);
                     atlasTitles[tile] = Plain($"{Km(start)}–{Km(end)} · {atlasBoards[tile].Count}");
                 }
-            status = $"Mapped {Metres(snapshot.ReachedDistance)} / {Metres(snapshot.RequestedDistance)} requested  ·  {snapshot.Events.Count} items"
-                + (snapshot.Termination == RouteWalkTermination.HorizonReached ? "" : "  ·  " + Friendly(snapshot.Termination.ToString()))
-                + (snapshot.IsCollecting ? "  ·  refreshing" : "");
-            status = Plain(status);
-            nextEventColor = Color.white;
-            nextEvent = "No displayed event ahead; complete retained catalogue in UMM.";
-            if (showNext)
-                foreach (var upcoming in snapshot.Events)
-                {
-                    if (upcoming.Distance <= 0 || !IsVisible(upcoming)) continue;
-                    if (upcoming.Kind == RouteEventKind.Signal) nextEventColor = EventColor(upcoming);
-                    nextEvent = Plain("Next " + FormatEvent(upcoming));
-                    break;
-                }
-            Height = (showStatus ? line : 0) + (showNear ? (2 + BoardLanes) * line + profileHeight : 0)
-                + (showOverview ? (4 + BoardLanes) * line + profileHeight : 0) + (showNext ? line : 0)
-                + (expanded ? (2 + BoardLanes) * line + profileHeight : 0);
+            // Each map is the profile, its board lanes and the range line underneath.
+            var mapHeight = profileHeight + (1 + BoardLanes) * line;
+            Height = (showNear ? mapHeight : 0) + (showOverview ? mapHeight : 0) + (expanded ? mapHeight : 0);
             if (Height == 0) Height = line;
         }
 
@@ -170,31 +145,18 @@ namespace DvMod.HeadsUpDisplay
             // Reserve its space every pass, then format and paint only on Repaint.
             if (Event.current.type != EventType.Repaint) return;
             var y = area.y;
-            if (showStatus) { Text(new Rect(area.x, y, width, line), status, Styles.noWrap); y += line; }
             if (showOverview)
             {
-                Text(new Rect(area.x, y, width, line), fullTitle, Styles.noWrap); y += line;
                 DrawMap(new Rect(area.x, y, width, profileHeight + BoardLanes * line), overviewBoards, overviewLines, 0, fullRange); y += profileHeight + BoardLanes * line;
                 DrawAxis(new Rect(area.x, y, width, line), fullAxis, fullAxisWidths); y += line;
-                Text(new Rect(area.x, y, width, line), mapKey, Styles.noWrap); y += line;
-                Text(new Rect(area.x, y, width, line), trafficLegend, Styles.noWrap); y += line;
             }
             if (showNear)
             {
-                var profile = new Rect(area.x, y + line, width, profileHeight + BoardLanes * line);
-                Text(new Rect(area.x, y, width, line), nearTitle, Styles.noWrap);
-                DrawMap(profile, nearBoards, nearLines, 0, nearDistance); y += line + profileHeight + BoardLanes * line;
+                DrawMap(new Rect(area.x, y, width, profileHeight + BoardLanes * line), nearBoards, nearLines, 0, nearDistance); y += profileHeight + BoardLanes * line;
                 DrawAxis(new Rect(area.x, y, width, line), nearAxis, nearAxisWidths); y += line;
-            }
-            if (showNext)
-            {
-                var saved = GUI.contentColor; GUI.contentColor = nextEventColor;
-                Text(new Rect(area.x, y, width, line), nextEvent, Styles.noWrap);
-                GUI.contentColor = saved; y += line;
             }
             if (expanded)
             {
-                Text(new Rect(area.x, y, width, line), "Optional atlas · five sections of the same route", Styles.noWrap); y += line;
                 var tileWidth = Mathf.Max(1, (width - 16) / 5);
                 for (var tile = 0; tile < 5; tile++)
                 {
@@ -205,7 +167,7 @@ namespace DvMod.HeadsUpDisplay
                         atlasTitles[tile], Styles.noWrap);
                 }
             }
-            if (!showStatus && !showNear && !showOverview && !showNext && !expanded)
+            if (!showNear && !showOverview && !expanded)
                 Text(area, "Graph sections hidden in UMM display options", Styles.noWrap);
         }
 
@@ -225,32 +187,6 @@ namespace DvMod.HeadsUpDisplay
                 case RouteEventKind.Signal: return s.showSignals;
                 default: return s.showOtherSigns;
             }
-        }
-        /// <summary>
-        /// The row's columns: distance, what it is, a short marker such as a switch's side, what it
-        /// says, and the game's code. The marker is not escaped because it is one of this mod's own
-        /// fixed tokens, never native text.
-        /// </summary>
-        public static (string Distance, string Kind, string Marker, string Description, string Code) EventRow(RouteEvent item)
-        {
-            var description = Plain(item.Label);
-            foreach (var extra in new[] { item.Aspect, item.Fact })
-            {
-                var text = Plain(extra).Trim();
-                if (text.Length > 0) description += "  ·  " + text;
-            }
-            if (!item.AppliesToTravel) description += "  (opposite direction)";
-            var marker = item.Marker == RouteTurn.LeftMarker || item.Marker == RouteTurn.RightMarker
-                || item.Marker == RouteTurn.AheadMarker ? item.Marker : "";
-            return (Metres(item.Distance), RouteNaming.KindWord(item.Kind), marker, description,
-                Plain(item.Code).Trim());
-        }
-
-        public static string FormatEvent(RouteEvent item)
-        {
-            var row = EventRow(item);
-            return row.Distance + "  " + row.Kind + (row.Marker.Length == 0 ? "" : "  " + row.Marker)
-                + "  " + row.Description + (row.Code.Length == 0 ? "" : "  " + row.Code);
         }
 
         private static void ArrangeBoards(BoardStrip result, double start, double end, float plotWidth, bool includeEnd)
@@ -466,15 +402,13 @@ namespace DvMod.HeadsUpDisplay
                 * Math.Max(0, Math.Min(1, (distance - a.Distance) / (b.Distance - a.Distance)));
         }
 
-        private static string PrepareAxis(string title, double end, string[] labels, float[] widths)
+        private static void PrepareAxis(double end, string[] labels, float[] widths)
         {
             for (var tick = 0; tick < labels.Length; tick++)
             {
                 labels[tick] = Metres(end * tick / (labels.Length - 1));
                 widths[tick] = Styles.TextWidth(labels[tick], Styles.noWrap);
             }
-            var exaggeration = ProfileExaggeration(new Rect(0, 0, width, profileHeight), 0, end);
-            return $"{title}  0–{Metres(end)}  ·  elevation ×{exaggeration:F0}";
         }
 
         private static void DrawAxis(Rect rect, string[] labels, float[] widths)
@@ -489,13 +423,6 @@ namespace DvMod.HeadsUpDisplay
                 x = Mathf.Clamp(x - textWidth / 2, rect.x, Mathf.Max(rect.x, rect.xMax - textWidth));
                 Text(new Rect(x, rect.y, Mathf.Min(textWidth, rect.width), line), label, Styles.noWrap);
             }
-        }
-
-        private static float ProfileExaggeration(Rect rect, double start, double end)
-        {
-            rect = PlotArea(rect, start);
-            GetElevationRange(start, end, out var low, out var high);
-            return (float)((rect.height - 4) / Math.Max(2, high - low) / (rect.width / Math.Max(1, end - start)));
         }
 
         /// <summary>
