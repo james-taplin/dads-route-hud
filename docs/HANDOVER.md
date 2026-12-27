@@ -2,15 +2,18 @@
 
 The current state of development. Earlier, detailed notes are kept in Git history: `git show ed687fb:docs/HANDOVER.md`.
 
-## In development: 0.6.9 (simpler route map)
+## Current release: 0.6.9 (simpler route map)
+
+Published on GitHub on 27 December 2026. James reports no bugs and good performance in the game.
 
 At James's request the route map shows only the title bar, the map with its icons, and the range line underneath. The map title, status, key, traffic legend and next-event rows are gone, with the "Route status and coverage" and "Next event summary" settings. The close-up and five-section maps lose their headings too.
 
 - Dad's Route Manager guidance no longer shows in the detached route window. The main HUD now always shows it, so it is not visible while the main HUD is hidden.
 - Coverage and the reason a route stops short remain in the footer below the route list and in the UMM inspector.
-- Not yet installed, published or checked in the game.
+- In-game drawing with timing on, 26-27 December: about 0.67 ms per frame (layout 0.12, main window 0.21, route map 0.27, metrics 0.08), plus 0.16 ms for updates.
+- DV Memory Optimiser, HUD visible and game running: total 1.86 ms per frame in 0.6.7, 1.11 ms in 0.6.8, 0.95 ms in 0.6.9. Garbage 22.5, 4.5 and 3.6 KiB per frame. These were ordinary sessions, not matched routes.
 
-## Current release: 0.6.8 (cheaper drawing)
+## Previous release: 0.6.8 (cheaper drawing)
 
 Published on GitHub on 24 December 2026. James reports that it works well in the game. The mod ID, DLL, folder and settings keep the `DadsRouteHUD` name so existing installs carry over.
 
@@ -34,7 +37,7 @@ Measured outside the game: the real overlay code in a Unity 6 player with fake r
 
 Screenshots match 0.6.7 except for the lines. Unity 6 snapped the old line pieces to whole pixels, which left small gaps; the new line has none. Header drag, resize and an attach button behave the same.
 
-Still to measure in the game: the same save, route and windows under DV Memory Optimiser (target: under 0.8 ms and 5 KiB per frame), the look of the graph, and wheel and scroll-bar input.
+Still to measure in the game: the same save, route and windows under DV Memory Optimiser (target: under 0.8 ms and 5 KiB per frame).
 
 ## Waiting for in-game confirmation
 
